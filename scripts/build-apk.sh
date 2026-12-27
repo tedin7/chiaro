@@ -128,7 +128,11 @@ fi
 
 APK_OUT="$OUT_DIR/chiaro-arm64-release.apk"
 echo "==> 5/5 Signing APK (v3) and verifying"
-KEYSTORE="${CHIARO_KEYSTORE:-$BUILD_DIR/chiaro-dev.keystore}"
+DEFAULT_KS="$BUILD_DIR/chiaro-dev.keystore"
+if [ -f "$HOME/.config/chiaro-signing/chiaro-release.keystore" ]; then
+    DEFAULT_KS="$HOME/.config/chiaro-signing/chiaro-release.keystore"
+fi
+KEYSTORE="${CHIARO_KEYSTORE:-$DEFAULT_KS}"
 KS_PASS="${CHIARO_KEYSTORE_PASS:-chiaro-blood-dev-2026}"
 KS_ALIAS="${CHIARO_KEYSTORE_ALIAS:-chiaro}"
 

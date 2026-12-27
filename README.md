@@ -1,8 +1,18 @@
 # Chiaro
 
-**Private, offline voice note transcription for Android — built in Blood.**
+**Private, offline voice note transcription for Android — built 100% in Blood.**
+
+[![Latest Release](https://img.shields.io/github/v/release/tedin7/chiaro?style=flat-square&label=Download%20APK)](https://github.com/tedin7/chiaro/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
+[![Obtainium](https://img.shields.io/badge/Obtainium-Auto--Updates-blue?style=flat-square)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/tedin7/chiaro)
 
 Chiaro turns WhatsApp, Telegram, and audio voice notes into clean, readable text directly on your phone. Speech recognition runs 100% offline on-device using [Phonema](https://github.com/tedin7/phonema), a pure-Blood Whisper GGML inference engine — with zero Java bytecode (`classes.dex`), zero C++ inference libraries, zero cloud audio uploads, and zero trackers.
+
+## Download & Install
+
+- **Direct APK (Android 12+, arm64-v8a):** Download `chiaro-arm64-release.apk` (~1.8 MiB) from [GitHub Releases](https://github.com/tedin7/chiaro/releases/latest).
+- **Automatic updates via [Obtainium](https://obtainium.imranr.dev/):** Tap the Obtainium badge above or add `https://github.com/tedin7/chiaro`.
+- **Recommended Model:** Open **Models** inside Chiaro and download **Small 2.5-bit QAT · Compact (87 MB)** (-52% smaller than standard Small Q5_1, full 12×12 layers & 99 languages).
 
 ## Features
 
