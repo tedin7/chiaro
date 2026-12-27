@@ -5,7 +5,7 @@ Package {
         Dep { name: "chiaro_core", source: .Path { path: "../chiaro_core" } }
         Dep {
             name: "phonema"
-            source: .Git { url: "https://github.com/tedin7/phonema.git", tag: "v0.1.1" }
+            source: .Git { url: "https://github.com/tedin7/phonema.git", tag: "v0.2.0" }
             caps: [.Scheduler]
         }
         Dep {

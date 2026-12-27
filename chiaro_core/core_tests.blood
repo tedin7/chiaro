@@ -92,11 +92,12 @@ test "language catalog and lookup" {
     assert lang_short_code("it") == "IT"
 
     let models = available_models()
-    assert models.len() == 4u64
+    assert models.len() == 5u64
     assert models[0u64].id == "tiny"
     assert models[1u64].id == "base"
-    assert models[2u64].id == "small"
-    assert models[3u64].id == "turbo"
+    assert models[2u64].id == "small_compact"
+    assert models[3u64].id == "small"
+    assert models[4u64].id == "turbo"
 }
 
 test "offline extractive tldr condenses long Italian voice note" {

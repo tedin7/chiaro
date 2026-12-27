@@ -236,11 +236,19 @@ pub fn available_models() -> Vec<ModelSpec> {
             url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
         },
         ModelSpec {
+            id: "small_compact"
+            title: "Small 2.5-bit QAT · Compact"
+            file_name: "ggml-small-qat-hnf2.phnz"
+            size_mb: 87u32
+            summary: "Recommended: 52% smaller than Small Q5_1 via Walsh-Hadamard 2.5-bit QAT + Zstd, full 12x12 layers & 99 languages."
+            url: "https://github.com/tedin7/chiaro/releases/download/v1.1.0/ggml-small-qat-hnf2.phnz"
+        },
+        ModelSpec {
             id: "small"
             title: "Small Q5_1 · Balanced"
             file_name: "ggml-small-q5_1.bin"
             size_mb: 190u32
-            summary: "Recommended everyday balance of speed, clean punctuation, and 99-language accuracy."
+            summary: "Full-size Q5_1 balance of speed, clean punctuation, and 99-language accuracy."
             url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
         },
         ModelSpec {

@@ -28,8 +28,23 @@ Builds:
       - (cd /tmp && grep "  blood-0.0.23-linux-x86_64.tar.gz$" SHA256SUMS.txt | sed 's/blood-0.0.23-linux-x86_64.tar.gz/blood.tar.gz/' | sha256sum -c -)
       - tar -xzf /tmp/blood.tar.gz -C "$HOME/.local/blood"
       - BLOOD_BIN="$HOME/.local/blood/blood" ANDROID_HOME="$$SDK$$" ANDROID_NDK_HOME="$$NDK$$" ./scripts/build-apk.sh --unsigned
+  - versionName: 1.1.0
+    versionCode: 2
+    commit: v1.1.0
+    output: dist/chiaro-arm64-unsigned.apk
+    ndk: 27.2.12479018
+    sudo:
+      - apt-get update
+      - apt-get install -y --no-install-recommends curl python3 clang
+    build:
+      - mkdir -p "$HOME/.local/blood"
+      - curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-linux-x86_64.tar.gz -o /tmp/blood.tar.gz
+      - curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.23/SHA256SUMS.txt -o /tmp/SHA256SUMS.txt
+      - (cd /tmp && grep "  blood-0.0.23-linux-x86_64.tar.gz$" SHA256SUMS.txt | sed 's/blood-0.0.23-linux-x86_64.tar.gz/blood.tar.gz/' | sha256sum -c -)
+      - tar -xzf /tmp/blood.tar.gz -C "$HOME/.local/blood"
+      - BLOOD_BIN="$HOME/.local/blood/blood" ANDROID_HOME="$$SDK$$" ANDROID_NDK_HOME="$$NDK$$" ./scripts/build-apk.sh --unsigned
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.0.0
-CurrentVersionCode: 1
+CurrentVersion: 1.1.0
+CurrentVersionCode: 2

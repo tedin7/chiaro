@@ -7,7 +7,7 @@ Chiaro turns WhatsApp, Telegram, and audio voice notes into clean, readable text
 ## Features
 
 - **Share directly from WhatsApp, Telegram, or Files:** Long-press any voice message (`.opus`, `.ogg`, `.m4a`, `.mp3`, `.wav`), tap **Share → Chiaro**, and read it in seconds.
-- **100% Offline 99-Language Whisper:** Powered by a pure-Blood Whisper engine (`phonema`) running quantized GGML models (`Tiny`, `Base`, `Small`, `Large v3 Turbo`) privately in app storage.
+- **100% Offline 99-Language Whisper:** Powered by a pure-Blood Whisper engine (`phonema v0.2.0`) running quantized GGML models (`Tiny`, `Base`, **`Small 2.5-bit QAT · Compact 87 MB`** (-52% vs `Small Q5_1`), `Small`, `Large v3 Turbo`) privately in app storage.
 - **Automatic & On-Demand Translation:** Automatically translates voice notes spoken in another language into your preferred language, plus a 100% offline translate-to-English mode.
 - **Quick Offline Summary:** Long voice messages get an instant on-device summary alongside timestamped and prose views.
 - **Local History & Themes:** Saves recent transcripts locally with Paper White and Granite Dark themes.
@@ -16,7 +16,7 @@ Chiaro turns WhatsApp, Telegram, and audio voice notes into clean, readable text
 ## Architecture
 
 - [`chiaro_core/`](chiaro_core/) — Pure-Blood (`caps: []`) models, 99-language catalog, offline extractive summarizer, and TSV wire/persistence codecs.
-- [`tedin7/phonema`](https://github.com/tedin7/phonema) (`v0.1.1`, `caps: [.Scheduler]`) — Pure-Blood Whisper GGML inference engine (mel spectrogram, quantized Q4_0 / Q4_1 / Q5_0 / Q5_1 / Q8_0 / F16 / F32 dot products, multi-threaded encoder/decoder).
+- [`tedin7/phonema`](https://github.com/tedin7/phonema) (`v0.2.0`, `caps: [.Scheduler]`) — Pure-Blood Whisper GGML inference engine (mel spectrogram, quantized Q4_0 / Q4_1 / Q5_0 / Q5_1 / Q8_0 / F16 / F32 + sub-4-bit Walsh-Hadamard `NF3_32` / `HNF2_32` / `HNF3_32` + transparent `"PHNZS01\0"` Zstd archives, multi-threaded encoder/decoder).
 - [`chiaro_android/`](chiaro_android/) — NativeActivity Vulkan UI (`ui.android`) + minimal NDK bridge (`chiaro_bridge.c`) for `AMediaExtractor`/`AMediaCodec` audio decoding, Android share intents, clipboard, and optional model downloads.
 
 ## Building from Source

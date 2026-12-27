@@ -129,6 +129,12 @@ priv fn refresh_models(mut s: State) needs { ChiaroHost } {
     }
     s.model_installed = move flags
     if !(s.active_model_idx < s.model_installed.len() && s.model_installed[s.active_model_idx]) {
+        if model_idx_by_id(s.models.view_of(), "small_compact") is .Some(ci) {
+            if ci < s.model_installed.len() && s.model_installed[ci] {
+                s.active_model_idx = ci
+                return
+            }
+        }
         if model_idx_by_id(s.models.view_of(), "small") is .Some(si) {
             if si < s.model_installed.len() && s.model_installed[si] {
                 s.active_model_idx = si
