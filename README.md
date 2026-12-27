@@ -2,17 +2,18 @@
 
 **Private, offline voice note transcription for Android — built 100% in Blood.**
 
-[![Latest Release](https://img.shields.io/github/v/release/tedin7/chiaro?style=flat-square&label=Download%20APK)](https://github.com/tedin7/chiaro/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
-[![Obtainium](https://img.shields.io/badge/Obtainium-Auto--Updates-blue?style=flat-square)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/tedin7/chiaro)
+[![Download APK v1.1.0](https://img.shields.io/badge/Download%20APK-v1.1.0%20(1.8%20MB)-C25E3E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/tedin7/chiaro/releases/download/v1.1.0/chiaro-arm64-release.apk)
+[![Install with Obtainium](https://img.shields.io/badge/Obtainium-Auto--Updates-2E6BE6?style=for-the-badge&logo=github&logoColor=white)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/tedin7/chiaro)
+[![HuggingFace Model](https://img.shields.io/badge/HuggingFace-Small%202.5--bit%20QAT%20(87%20MB)-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black)](https://huggingface.co/Tomd7/whisper-small-phonema-hnf2-qat)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2ea043?style=for-the-badge)](LICENSE)
 
 Chiaro turns WhatsApp, Telegram, and audio voice notes into clean, readable text directly on your phone. Speech recognition runs 100% offline on-device using [Phonema](https://github.com/tedin7/phonema), a pure-Blood Whisper GGML inference engine — with zero Java bytecode (`classes.dex`), zero C++ inference libraries, zero cloud audio uploads, and zero trackers.
 
 ## Download & Install
 
-- **Direct APK (Android 12+, arm64-v8a):** Download `chiaro-arm64-release.apk` (~1.8 MiB) from [GitHub Releases](https://github.com/tedin7/chiaro/releases/latest).
-- **Automatic updates via [Obtainium](https://obtainium.imranr.dev/):** Tap the Obtainium badge above or add `https://github.com/tedin7/chiaro`.
-- **Recommended Model:** Open **Models** inside Chiaro and download **Small 2.5-bit QAT · Compact (87 MB)** (-52% smaller than standard Small Q5_1, full 12×12 layers & 99 languages).
+- **Direct APK (1-click, Android 12+, arm64-v8a):** [**Download `chiaro-arm64-release.apk` (v1.1.0, 1.8 MiB)**](https://github.com/tedin7/chiaro/releases/download/v1.1.0/chiaro-arm64-release.apk)
+- **Automatic updates via [Obtainium](https://obtainium.imranr.dev/):** Tap [**Install with Obtainium**](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/tedin7/chiaro) or paste `https://github.com/tedin7/chiaro`.
+- **Recommended 87 MB Model:** Open **Models** inside Chiaro and download **Small 2.5-bit QAT · Compact (87 MB)** (-52% smaller than standard Small Q5_1, full 12×12 layers & 99 languages — also published on [HuggingFace](https://huggingface.co/Tomd7/whisper-small-phonema-hnf2-qat)).
 
 ## Features
 
