@@ -1,0 +1,18 @@
+Chiaro turns voice notes from WhatsApp, Telegram, and audio files into clear, readable text right on your phone.
+
+How it works:
+1. Long-press any voice message in WhatsApp, Telegram, or Files.
+2. Tap Share and choose Chiaro.
+3. Read your transcript immediately — no need to listen in public or noisy places.
+
+Key features:
+- 100% offline speech recognition across 99 languages using Whisper models stored privately on your device.
+- Choose the model size that fits your phone, from Tiny (31 MB) and Base (60 MB) to Small (190 MB) and Large v3 Turbo (574 MB).
+- Optional automatic translation into 16 major languages when a voice note is in a different language, plus a fully offline translate-to-English mode.
+- Instant offline summary for longer voice notes, toggleable timestamps, one-tap copy, and quick sharing.
+- Local transcript history with Paper White and Granite Dark themes.
+
+Privacy first:
+- Voice audio never leaves your device.
+- No account, no ads, no analytics, and no tracking.
+- Internet permission is used only when you choose to download a voice model or enable optional text translation.

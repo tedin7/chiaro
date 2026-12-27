@@ -1,0 +1,853 @@
+/// Material 3 Expressive + Apple Liquid Glass UI screens for Chiaro.
+namespace chiaro_android
+
+@derive(Copy, Eq)
+pub enum Tab {
+    Transcribe
+    History
+    Models
+    Settings
+}
+
+@derive(Copy, Eq)
+pub enum PendingAction {
+    None
+    SyncSystemBars { light_bg: bool }
+    SaveSettingsAndConfig
+    Retranscribe
+    CancelTranscribe
+    TranslateActive
+    CopyOriginal
+    CopyTranslation
+    ShareOriginal
+    ShareTranslation
+    DownloadModel { idx: u64 }
+    DeleteModel { idx: u64 }
+    SaveHistory
+}
+
+@derive(Copy, Eq)
+pub enum Msg {
+    SelectTab { tab: Tab }
+    ToggleTheme
+    SetDarkMode { dark: bool }
+    SetInputLang { idx: u64 }
+    ToggleAutoTranslate
+    ToggleOfflineEnMode
+    SetTargetLang { idx: u64 }
+    ToggleTimestamps
+    CopyOriginal
+    CopyTranslation
+    ShareOriginal
+    ShareTranslation
+    TranslateActive
+    Retranscribe
+    CancelJob
+    OpenHistoryItem { idx: u64 }
+    DeleteHistoryItem { idx: u64 }
+    ClearHistory
+    SelectModel { idx: u64 }
+    DownloadModel { idx: u64 }
+    DeleteModel { idx: u64 }
+}
+
+pub struct State {
+    pub dark_mode: bool = false
+    pub tab: Tab = .Transcribe
+    pub input_lang: str = "auto"
+    pub auto_translate: bool = true
+    pub target_lang: str = "it"
+    pub offline_en_mode: bool = false
+    pub show_timestamps: bool = false
+    pub copied_orig: bool = false
+    pub copied_trans: bool = false
+
+    pub active_model_idx: u64 = 2u64
+    pub models: Vec<chiaro_core.ModelSpec> = []
+    pub model_installed: Vec<bool> = []
+    pub dl_model_idx: Option<u64> = .None
+    pub dl_progress: u32 = 0u32
+    pub dl_error: str = ""
+
+    pub job_state: u32 = 0u32
+    pub job_progress: u32 = 0u32
+    pub job_error: str = ""
+    pub has_pcm_buffer: bool = false
+
+    pub tr_state: u32 = 0u32
+    pub tr_error: str = ""
+    pub tr_target_lang: str = ""
+
+    pub next_id: u64 = 1u64
+    pub active: Option<chiaro_core.Transcript> = .None
+    pub history: Vec<chiaro_core.Transcript> = []
+
+    pub vp_w: f32 = 412.0
+    pub vp_h: f32 = 915.0
+    pub inset_top: f32 = 42.0
+    pub inset_bottom: f32 = 26.0
+    pub pending: PendingAction = .None
+}
+
+pub fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg {
+        .SelectTab { tab } => {
+            s.tab = tab
+            s.copied_orig = false
+            s.copied_trans = false
+        }
+        .ToggleTheme => {
+            s.dark_mode = !s.dark_mode
+            s.pending = .SyncSystemBars { light_bg: !s.dark_mode }
+        }
+        .SetDarkMode { dark } => {
+            if s.dark_mode != dark {
+                s.dark_mode = dark
+                s.pending = .SyncSystemBars { light_bg: !s.dark_mode }
+            }
+        }
+        .SetInputLang { idx } => {
+            let opts = chiaro_core.input_languages()
+            if idx < opts.len() {
+                s.input_lang = opts[idx].code.clone()
+                s.copied_orig = false
+                s.pending = .SaveSettingsAndConfig
+            }
+        }
+        .ToggleAutoTranslate => {
+            s.auto_translate = !s.auto_translate
+            s.pending = .SaveSettingsAndConfig
+        }
+        .ToggleOfflineEnMode => {
+            s.offline_en_mode = !s.offline_en_mode
+            s.pending = .SaveSettingsAndConfig
+        }
+        .SetTargetLang { idx } => {
+            let opts = chiaro_core.target_languages()
+            if idx < opts.len() {
+                s.target_lang = opts[idx].code.clone()
+                s.copied_trans = false
+                s.pending = .SaveSettingsAndConfig
+            }
+        }
+        .ToggleTimestamps => {
+            s.show_timestamps = !s.show_timestamps
+            s.copied_orig = false
+        }
+        .CopyOriginal => {
+            s.copied_orig = true
+            s.copied_trans = false
+            s.pending = .CopyOriginal
+        }
+        .CopyTranslation => {
+            s.copied_trans = true
+            s.copied_orig = false
+            s.pending = .CopyTranslation
+        }
+        .ShareOriginal => {
+            s.pending = .ShareOriginal
+        }
+        .ShareTranslation => {
+            s.pending = .ShareTranslation
+        }
+        .TranslateActive => {
+            s.copied_trans = false
+            s.tr_error = ""
+            s.pending = .TranslateActive
+        }
+        .Retranscribe => {
+            s.copied_orig = false
+            s.copied_trans = false
+            s.job_error = ""
+            s.tr_error = ""
+            s.pending = .Retranscribe
+        }
+        .CancelJob => {
+            s.pending = .CancelTranscribe
+        }
+        .OpenHistoryItem { idx } => {
+            if idx < s.history.len() {
+                let item = s.history[idx]
+                s.active = .Some(chiaro_core.Transcript {
+                    id: item.id
+                    file_name: item.file_name.clone()
+                    detected_lang: item.detected_lang.clone()
+                    audio_ms: item.audio_ms
+                    infer_ms: item.infer_ms
+                    model_id: item.model_id.clone()
+                    full_text: item.full_text.clone()
+                    tldr: item.tldr.clone()
+                    translated_text: item.translated_text.clone()
+                    translated_lang: item.translated_lang.clone()
+                    segments: []
+                })
+                s.show_timestamps = false
+                s.copied_orig = false
+                s.copied_trans = false
+                s.tr_error = ""
+                s.tab = .Transcribe
+            }
+        }
+        .DeleteHistoryItem { idx } => {
+            if idx < s.history.len() {
+                let next: Vec<chiaro_core.Transcript> = []
+                let i: u64 = 0u64
+                while i < s.history.len() {
+                    if i != idx {
+                        let it = s.history[i]
+                        next.push(chiaro_core.Transcript {
+                            id: it.id
+                            file_name: it.file_name.clone()
+                            detected_lang: it.detected_lang.clone()
+                            audio_ms: it.audio_ms
+                            infer_ms: it.infer_ms
+                            model_id: it.model_id.clone()
+                            full_text: it.full_text.clone()
+                            tldr: it.tldr.clone()
+                            translated_text: it.translated_text.clone()
+                            translated_lang: it.translated_lang.clone()
+                            segments: []
+                        })
+                    }
+                    i += 1u64
+                }
+                s.history = move next
+                s.pending = .SaveHistory
+            }
+        }
+        .ClearHistory => {
+            s.history = []
+            s.pending = .SaveHistory
+        }
+        .SelectModel { idx } => {
+            if idx < s.models.len() && idx < s.model_installed.len() && s.model_installed[idx] {
+                s.active_model_idx = idx
+                s.pending = .SaveSettingsAndConfig
+            }
+        }
+        .DownloadModel { idx } => {
+            if idx < s.models.len() && s.dl_model_idx.is_none() {
+                s.dl_error = ""
+                s.dl_model_idx = .Some(idx)
+                s.dl_progress = 0u32
+                s.pending = .DownloadModel { idx }
+            }
+        }
+        .DeleteModel { idx } => {
+            if idx < s.models.len() {
+                s.pending = .DeleteModel { idx }
+            }
+        }
+    }
+    move cmds
+}
+
+priv fn draw_meter(mut v: ui.View<Msg>, key: str, ratio: f32, max_w: f32, h_dp: f32, tint: ui.Color, p: Palette) {
+    let clamped = if ratio < 0.0 { 0.0 } else if ratio > 1.0 { 1.0 } else { ratio }
+    let fill_w = max_w * clamped
+    let track = v.style(ui.Style {
+        corners: .Capsule
+        bg: .Some(p.track_bg)
+        clip_children: true
+    })
+    let bar = v.style(ui.Style {
+        corners: .Capsule
+        bg: .Some(tint)
+    })
+    v.col(key, ui.Box { h: .Fixed(h_dp), style: track }) { mut v =>
+        v.rect("fill", ui.Box { w: .Fixed(fill_w), h: .Fill, style: bar })
+        v.spring_size()
+    }
+}
+
+priv fn draw_badge(mut v: ui.View<Msg>, key: str, label: str, fg: ui.Color, bg: ui.Color) {
+    let txt_st = v.style(ui.Style {
+        font: ui.Font.sized(11.0, ui.FACE_SEMIBOLD)
+        color: .Some(fg)
+    })
+    v.col(key, ui.Box { w: .Hug, h: .Hug, style: v.style(style_badge(fg, bg)) }) { mut v =>
+        v.text("t", label, txt_st)
+    }
+}
+
+priv fn draw_centered_pill(mut v: ui.View<Msg>, key: str, label: str, st: ui.StyleId, txt_st: ui.StyleId, msg: Msg) {
+    v.row(key, ui.Box { w: .Fill, h: .Hug, align: .Center, justify: .Center, style: st }) { mut v =>
+        v.on_click(msg)
+        v.text("l", label, txt_st)
+    }
+}
+
+priv fn active_model_ready(s: State) -> bool {
+    s.active_model_idx < s.model_installed.len() && s.model_installed[s.active_model_idx]
+}
+
+priv fn active_model_title(s: State) -> str {
+    if s.active_model_idx < s.models.len() {
+        s.models[s.active_model_idx].title.clone()
+    } else {
+        "Small Q5_1 · Balanced"
+    }
+}
+
+priv fn input_lang_chip_label(code: str) -> str {
+    if code == "auto" {
+        "Auto · 99 langs"
+    } else {
+        chiaro_core.language_name(code)
+    }
+}
+
+priv fn translate_chip_label(s: State) -> str {
+    if s.offline_en_mode {
+        "Offline -> English"
+    } else if s.auto_translate {
+        "-> ${chiaro_core.language_name(s.target_lang)}"
+    } else {
+        "Translate: Off"
+    }
+}
+
+priv fn draw_transcribe(s: State, mut v: ui.View<Msg>, p: Palette, content_w: f32) {
+    let hero_st = v.style(style_hero_card(p))
+    let card_st = v.style(style_card(p))
+    let trans_st = v.style(style_translation_card(p))
+    let sage_st = v.style(style_sage_card(p))
+    let amb_st = v.style(style_amber_card(p))
+    let tr_pill_st = v.style(style_translating_pill(p))
+    let title_st = v.style(ui.Style { font: font_title(), color: .Some(p.text_primary) })
+    let card_t = v.style(ui.Style { font: font_card_title(), color: .Some(p.text_primary) })
+    let tr_st = v.style(ui.Style { font: font_transcript(), color: .Some(p.text_primary) })
+    let sec_st = v.style(ui.Style { font: font_body(), color: .Some(p.text_secondary) })
+    let cap_st = v.style(ui.Style { font: font_caption(), color: .Some(p.text_muted) })
+    let amb_txt = v.style(ui.Style { font: ui.Font.sized(12.5, ui.FACE_SEMIBOLD), color: .Some(p.status_amber) })
+    let prim_btn = v.style(style_primary_pill(p))
+    let sage_btn = v.style(style_sage_primary_pill(p))
+    let sec_btn = v.style(style_secondary_pill(p))
+    let cmp_btn = v.style(style_compact_pill(p))
+
+    // Compact Status Strip: active model, spoken language (Auto · 99 langs), auto-translate badge
+    let ready = active_model_ready(s)
+    v.col("engine_card", ui.Box { gap: 10.0, style: card_st }) { mut v =>
+        v.row("eh", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+            v.col("et", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+                v.text("m", active_model_title(s), card_t)
+                v.text("s", if ready { "On-device · 99 languages · Private" } else { "Download a model in Models to begin" }, cap_st)
+            }
+            if ready {
+                draw_badge(mut v, "ok", "Ready", p.status_green, p.status_green_bg)
+            } else {
+                v.button_styled("go_m", "Models", cmp_btn, .SelectTab { tab: .Models })
+            }
+        }
+        v.row("status_row", ui.Box { gap: 6.0, align: .Center, justify: .SpaceBetween }) { mut v =>
+            v.row("status_pills", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
+                v.button_styled(
+                    "in_lang",
+                    input_lang_chip_label(s.input_lang),
+                    v.style(style_status_pill(p, false)),
+                    .SelectTab { tab: .Settings },
+                )
+                v.button_styled(
+                    "tr_badge",
+                    translate_chip_label(s),
+                    v.style(style_status_pill(p, s.auto_translate || s.offline_en_mode)),
+                    .SelectTab { tab: .Settings },
+                )
+            }
+            v.button_styled("go_set", "Change", cmp_btn, .SelectTab { tab: .Settings })
+        }
+    }
+
+    // Active decoding / transcription progress banner
+    if s.job_state == 1u32 || s.job_state == 2u32 {
+        let lbl = if s.job_state == 1u32 {
+            "Preparing audio..."
+        } else {
+            "Transcribing offline (${s.job_progress}%)..."
+        }
+        let ratio = if s.job_state == 1u32 { 0.12 } else { s.job_progress.to_f32() / 100.0 }
+        v.col("job_card", ui.Box { gap: 10.0, style: amb_st }) { mut v =>
+            v.row("jh", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+                v.text("jt", lbl, card_t)
+                v.button_styled("cancel", "Cancel", cmp_btn, .CancelJob)
+            }
+            draw_meter(mut v, "jbar", ratio, content_w - 30.0, 8.0, p.accent, p)
+        }
+    }
+
+    // Sleek Translating pill
+    if s.tr_state == 1u32 {
+        let tgt_name = chiaro_core.language_name(if s.tr_target_lang.is_empty() { s.target_lang } else { s.tr_target_lang })
+        v.row("tr_prog_wrap", ui.Box { justify: .Center }) { mut v =>
+            v.row("tr_prog", ui.Box { w: .Hug, align: .Center, style: tr_pill_st }) { mut v =>
+                v.text("tr_pt", "Translating to ${tgt_name}...", amb_txt)
+            }
+        }
+    }
+
+    if !s.job_error.is_empty() {
+        v.col("err_card", ui.Box { gap: 6.0, style: amb_st }) { mut v =>
+            v.text("eh", "Could not transcribe audio", card_t)
+            v.text_box("ed", s.job_error, .Fill, .Hug, sec_st)
+        }
+    }
+
+    if !s.tr_error.is_empty() {
+        v.col("tr_err_card", ui.Box { gap: 8.0, style: amb_st }) { mut v =>
+            v.row("teh", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+                v.text("tet", "Translation unavailable", card_t)
+                v.button_styled("retry_tr", "Retry", cmp_btn, .TranslateActive)
+            }
+            v.text_box("ted", s.tr_error, .Fill, .Hug, sec_st)
+        }
+    }
+
+    // Active Transcript Cards OR clean empty onboarding sheet
+    match s.active {
+        .Some(t) => {
+            let words = chiaro_core.count_words(t.full_text)
+            let dur_s = chiaro_core.format_ts_ms(t.audio_ms)
+            let spd_s = chiaro_core.format_speed_ratio(t.audio_ms, t.infer_ms)
+
+            // 1. Frosted Botanical-Sage Translation Card right at the top when translated
+            if !t.translated_text.is_empty() {
+                let src_tag = chiaro_core.lang_short_code(t.detected_lang)
+                let dst_tag = chiaro_core.lang_short_code(if t.translated_lang.is_empty() { s.target_lang } else { t.translated_lang })
+                v.col("trans_card", ui.Box { gap: 12.0, style: trans_st }) { mut v =>
+                    v.row("trc_hdr", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+                        v.text("trc_t", "Translation", card_t)
+                        draw_badge(mut v, "trc_b", "Translated ${src_tag} -> ${dst_tag}", p.status_green, p.bg_card)
+                    }
+                    v.text_box("trc_body", t.translated_text, .Fill, .Hug, tr_st)
+                    v.row("trc_acts", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                        v.button_styled(
+                            "copy_tr",
+                            if s.copied_trans { "Copied" } else { "Copy Translation" },
+                            sage_btn,
+                            .CopyTranslation,
+                        )
+                        v.button_styled("share_tr", "Share", sec_btn, .ShareTranslation)
+                    }
+                }
+            }
+
+            // 2. Instant Offline Summary for long voice notes
+            if !t.tldr.is_empty() {
+                v.col("tldr_card", ui.Box { gap: 6.0, style: sage_st }) { mut v =>
+                    v.row("th", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+                        v.text("tl", "Quick Summary", card_t)
+                        draw_badge(mut v, "tb", "Offline", p.status_green, p.bg_card)
+                    }
+                    v.text_box("tt", t.tldr, .Fill, .Hug, sec_st)
+                }
+            }
+
+            // 3. Original Transcript Editorial Sheet
+            let copy_orig_style = if t.translated_text.is_empty() { prim_btn } else { sec_btn }
+            v.col("tr_sheet", ui.Box { gap: 12.0, style: hero_st }) { mut v =>
+                v.row("tr_hdr", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+                    v.col("tr_meta", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+                        v.text("fn", if t.file_name.is_empty() { "Original Transcript" } else { t.file_name }, card_t)
+                        v.text("sub", "${dur_s} · ${words} words · ${spd_s}", cap_st)
+                    }
+                    draw_badge(mut v, "lg", chiaro_core.language_name(t.detected_lang), p.status_green, p.status_green_bg)
+                }
+
+                let display_txt = if s.show_timestamps && !t.segments.is_empty() {
+                    chiaro_core.format_transcript_with_timestamps(t)
+                } else {
+                    t.full_text.clone()
+                }
+                v.text_box("body_txt", display_txt, .Fill, .Hug, tr_st)
+
+                v.row("tr_acts", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                    v.button_styled(
+                        "copy",
+                        if s.copied_orig { "Copied" } else { "Copy Original" },
+                        copy_orig_style,
+                        .CopyOriginal,
+                    )
+                    v.button_styled("share", "Share", sec_btn, .ShareOriginal)
+                    if !t.segments.is_empty() {
+                        v.button_styled("ts", if s.show_timestamps { "Prose" } else { "Timestamps" }, cmp_btn, .ToggleTimestamps)
+                    }
+                }
+                v.row("tr_acts2", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                    if s.tr_state != 1u32 {
+                        v.button_styled(
+                            "tr_now",
+                            "Translate (${chiaro_core.language_name(s.target_lang)})",
+                            cmp_btn,
+                            .TranslateActive,
+                        )
+                    }
+                    if s.has_pcm_buffer && s.job_state != 1u32 && s.job_state != 2u32 {
+                        v.button_styled("rerun", "Re-transcribe", cmp_btn, .Retranscribe)
+                    }
+                }
+            }
+        }
+        .None => {
+            v.col("empty_hero", ui.Box { gap: 12.0, style: hero_st }) { mut v =>
+                v.text("eh", "Ready for Voice Notes", title_st)
+                v.text_box("ed1", "1. Long-press any voice note in WhatsApp, Telegram, or Files.", .Fill, .Hug, sec_st)
+                v.text_box("ed2", "2. Tap Share -> Chiaro.", .Fill, .Hug, sec_st)
+                v.text_box("ed3", "3. Read the offline transcript, summary, and instant translation in 99 languages.", .Fill, .Hug, sec_st)
+                if !s.history.is_empty() {
+                    v.row("eh_btn", ui.Box { gap: 8.0 }) { mut v =>
+                        v.button_styled("see_h", "Recent (${s.history.len()})", sec_btn, .SelectTab { tab: .History })
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_history(s: State, mut v: ui.View<Msg>, p: Palette) {
+    let sheet_st = v.style(style_sheet(p))
+    let row_st = v.style(style_row(p))
+    let div_st = v.style(style_divider(p))
+    let title_st = v.style(ui.Style { font: font_title(), color: .Some(p.text_primary) })
+    let card_t = v.style(ui.Style { font: font_card_title(), color: .Some(p.text_primary) })
+    let sec_st = v.style(ui.Style { font: font_body(), color: .Some(p.text_secondary) })
+    let cap_st = v.style(ui.Style { font: font_caption(), color: .Some(p.text_muted) })
+    let cmp_btn = v.style(style_compact_pill(p))
+
+    v.row("h_hdr", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+        v.text("ht", "History (${s.history.len()})", title_st)
+        if !s.history.is_empty() {
+            v.button_styled("clr", "Clear All", cmp_btn, .ClearHistory)
+        }
+    }
+
+    if s.history.is_empty() {
+        v.text("he", "Transcribed voice notes are saved locally on your device.", cap_st)
+        return
+    }
+
+    v.col("h_sheet", ui.Box { gap: 0.0, style: sheet_st }) { mut v =>
+        let i: u64 = 0u64
+        while i < s.history.len() {
+            let it = s.history[i]
+            let preview_src = if !it.translated_text.is_empty() { it.translated_text } else { it.full_text }
+            let preview = if preview_src.len() > 110u64 {
+                let cut = preview_src.floor_char_boundary(110u64)
+                "${preview_src[0u64..cut]}..."
+            } else {
+                preview_src.clone()
+            }
+            let lang_badge = if !it.translated_lang.is_empty() {
+                "${chiaro_core.lang_short_code(it.detected_lang)} -> ${chiaro_core.lang_short_code(it.translated_lang)}"
+            } else {
+                chiaro_core.lang_short_code(it.detected_lang)
+            }
+            v.col_ix(i, ui.Box { gap: 0.0 }) { mut v =>
+                if i > 0u64 {
+                    v.rect("div", ui.Box { h: .Fixed(1.0), style: div_st })
+                }
+                v.col("item", ui.Box { gap: 4.0, style: row_st }) { mut v =>
+                    v.on_click(.OpenHistoryItem { idx: i })
+                    v.row("top", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+                        v.text("fn", if it.file_name.is_empty() { "Voice Note" } else { it.file_name }, card_t)
+                        v.row("rm", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
+                            draw_badge(mut v, "lg", lang_badge, p.status_green, p.status_green_bg)
+                            v.text("dr", chiaro_core.format_ts_ms(it.audio_ms), cap_st)
+                        }
+                    }
+                    v.text_box("pv", preview, .Fill, .Hug, sec_st)
+                }
+            }
+            i += 1u64
+        }
+    }
+}
+
+priv fn draw_models(s: State, mut v: ui.View<Msg>, p: Palette, content_w: f32) {
+    let card_st = v.style(style_card(p))
+    let sage_st = v.style(style_sage_card(p))
+    let amb_st = v.style(style_amber_card(p))
+    let title_st = v.style(ui.Style { font: font_title(), color: .Some(p.text_primary) })
+    let card_t = v.style(ui.Style { font: font_card_title(), color: .Some(p.text_primary) })
+    let sec_st = v.style(ui.Style { font: font_body(), color: .Some(p.text_secondary) })
+    let cap_st = v.style(ui.Style { font: font_caption(), color: .Some(p.text_muted) })
+    let prim_btn = v.style(style_primary_pill(p))
+    let sec_btn = v.style(style_secondary_pill(p))
+
+    v.text("mt", "Offline Voice Models", title_st)
+    v.text_box("ms", "Models stay inside Chiaro's private storage. Once downloaded, transcription works across 99 languages in airplane mode.", .Fill, .Hug, cap_st)
+
+    if !s.dl_error.is_empty() {
+        v.col("dl_err", ui.Box { gap: 4.0, style: amb_st }) { mut v =>
+            v.text("t", "Download failed", card_t)
+            v.text_box("d", s.dl_error, .Fill, .Hug, sec_st)
+        }
+    }
+
+    let i: u64 = 0u64
+    while i < s.models.len() {
+        let m = s.models[i]
+        let installed = i < s.model_installed.len() && s.model_installed[i]
+        let active = installed && i == s.active_model_idx
+        let downloading = if s.dl_model_idx is .Some(di) { di == i } else { false }
+        let st = if active { sage_st } else { card_st }
+
+        v.col_ix(i, ui.Box { gap: 8.0, style: st }) { mut v =>
+            v.row("mh", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+                v.text("mn", m.title, card_t)
+                if active {
+                    draw_badge(mut v, "st", "Active", p.status_green, p.bg_card)
+                } else if installed {
+                    draw_badge(mut v, "st", "Installed", p.status_green, p.status_green_bg)
+                } else {
+                    draw_badge(mut v, "st", "${m.size_mb} MB", p.text_secondary, p.bg_inner)
+                }
+            }
+            v.text_box("md", m.summary, .Fill, .Hug, sec_st)
+
+            if downloading {
+                v.text("dp", "Downloading... ${s.dl_progress}%", cap_st)
+                draw_meter(mut v, "dbar", s.dl_progress.to_f32() / 100.0, content_w - 30.0, 7.0, p.accent, p)
+            } else if installed {
+                v.row("mb", ui.Box { gap: 8.0 }) { mut v =>
+                    if !active {
+                        v.button_styled("use", "Use Model", prim_btn, .SelectModel { idx: i })
+                        v.button_styled("del", "Delete", sec_btn, .DeleteModel { idx: i })
+                    }
+                }
+            } else {
+                v.row("mb", ui.Box { gap: 8.0 }) { mut v =>
+                    v.button_styled("dl", "Download (${m.size_mb} MB)", prim_btn, .DownloadModel { idx: i })
+                }
+            }
+        }
+        i += 1u64
+    }
+}
+
+priv fn draw_lang_grid_4(
+    mut v: ui.View<Msg>,
+    key_prefix: str,
+    langs: [chiaro_core.LanguageOption],
+    selected_code: str,
+    is_input: bool,
+    p: Palette,
+) {
+    let active_st = v.style(style_lang_pill(p, true))
+    let idle_st = v.style(style_lang_pill(p, false))
+    let active_txt = v.style(ui.Style {
+        font: ui.Font.sized(11.5, ui.FACE_SEMIBOLD)
+        color: .Some(p.status_amber)
+    })
+    let idle_txt = v.style(ui.Style {
+        font: ui.Font.sized(11.5, ui.FACE_MEDIUM)
+        color: .Some(p.text_secondary)
+    })
+    let row: u64 = 0u64
+    while row * 4u64 < langs.len {
+        v.row("${key_prefix}_r${row}", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+            let col: u64 = 0u64
+            while col < 4u64 {
+                let idx = row * 4u64 + col
+                if idx < langs.len {
+                    let opt = langs[idx]
+                    let is_sel = opt.code == selected_code
+                    let st = if is_sel { active_st } else { idle_st }
+                    let tst = if is_sel { active_txt } else { idle_txt }
+                    let msg: Msg = if is_input {
+                        .SetInputLang { idx: idx + 1u64 }
+                    } else {
+                        .SetTargetLang { idx: idx }
+                    }
+                    draw_centered_pill(mut v, "${key_prefix}_${idx}", opt.name, st, tst, msg)
+                }
+                col += 1u64
+            }
+        }
+        row += 1u64
+    }
+}
+
+priv fn draw_settings(s: State, mut v: ui.View<Msg>, p: Palette) {
+    let card_st = v.style(style_card(p))
+    let subtle_st = v.style(style_subtle_card(p))
+    let div_st = v.style(style_divider(p))
+    let title_st = v.style(ui.Style { font: font_title(), color: .Some(p.text_primary) })
+    let card_t = v.style(ui.Style { font: font_card_title(), color: .Some(p.text_primary) })
+    let sec_st = v.style(ui.Style { font: font_body(), color: .Some(p.text_secondary) })
+    let cap_st = v.style(ui.Style { font: font_caption(), color: .Some(p.text_muted) })
+
+    v.text("st_hdr", "Settings", title_st)
+
+    // 1. Appearance card: Paper White / Granite Dark
+    v.col("set_app", ui.Box { gap: 10.0, style: card_st }) { mut v =>
+        v.col("app_h", ui.Box { gap: 2.0 }) { mut v =>
+            v.text("t", "Appearance", card_t)
+            v.text("d", "Choose Paper White or Granite Dark", cap_st)
+        }
+        let seg_on_txt = v.style(ui.Style {
+            font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD)
+            color: .Some(p.text_on_accent)
+        })
+        let seg_off_txt = v.style(ui.Style {
+            font: ui.Font.sized(13.0, ui.FACE_MEDIUM)
+            color: .Some(p.text_secondary)
+        })
+        v.row("app_seg", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            draw_centered_pill(
+                mut v,
+                "th_light",
+                "Paper White",
+                v.style(style_segment_pill(p, !s.dark_mode)),
+                if !s.dark_mode { seg_on_txt } else { seg_off_txt },
+                .SetDarkMode { dark: false },
+            )
+            draw_centered_pill(
+                mut v,
+                "th_dark",
+                "Granite Dark",
+                v.style(style_segment_pill(p, s.dark_mode)),
+                if s.dark_mode { seg_on_txt } else { seg_off_txt },
+                .SetDarkMode { dark: true },
+            )
+        }
+    }
+
+    // 2. Spoken Language card: Auto-detect (99 languages) + 4-per-row grid of 16 major languages
+    let majors = chiaro_core.target_languages()
+    v.col("set_in_lang", ui.Box { gap: 10.0, style: card_st }) { mut v =>
+        v.row("il_h", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+            v.col("il_t", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+                v.text("t", "Spoken Language", card_t)
+                v.text("d", "Language heard in incoming voice notes", cap_st)
+            }
+            draw_badge(
+                mut v,
+                "il_b",
+                if s.input_lang == "auto" { "99 langs" } else { chiaro_core.language_name(s.input_lang) },
+                p.status_amber,
+                p.status_amber_bg,
+            )
+        }
+        let auto_active = s.input_lang == "auto"
+        let auto_txt = v.style(ui.Style {
+            font: ui.Font.sized(12.5, if auto_active { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM })
+            color: .Some(if auto_active { p.status_amber } else { p.text_primary })
+        })
+        draw_centered_pill(
+            mut v,
+            "in_auto",
+            "Auto-detect (99 languages)",
+            v.style(style_lang_auto_pill(p, auto_active)),
+            auto_txt,
+            .SetInputLang { idx: 0u64 },
+        )
+        draw_lang_grid_4(mut v, "in", majors.view_of(), s.input_lang, true, p)
+    }
+
+    // 3. Auto-Translate card: Auto-Translate toggle + Offline English Mode toggle + Target Language 4-per-row grid
+    v.col("set_tr", ui.Box { gap: 12.0, style: card_st }) { mut v =>
+        v.row("tr_row", ui.Box { align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+            v.col("tr_info", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+                v.text("t", "Auto-Translate", card_t)
+                v.text_box("d", "Automatically translate voice notes in other languages", .Fill, .Hug, cap_st)
+            }
+            v.button_styled(
+                "tr_tog",
+                if s.auto_translate { "ON" } else { "OFF" },
+                v.style(style_toggle_pill(p, s.auto_translate)),
+                .ToggleAutoTranslate,
+            )
+        }
+
+        v.rect("div1", ui.Box { h: .Fixed(1.0), style: div_st })
+
+        v.row("oen_row", ui.Box { align: .Center, justify: .SpaceBetween, gap: 10.0 }) { mut v =>
+            v.col("oen_info", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+                v.text("t", "Offline English Mode", card_t)
+                v.text_box("d", "Translate any of 99 languages to English 100% offline on-device", .Fill, .Hug, cap_st)
+            }
+            v.button_styled(
+                "oen_tog",
+                if s.offline_en_mode { "ON" } else { "OFF" },
+                v.style(style_toggle_pill(p, s.offline_en_mode)),
+                .ToggleOfflineEnMode,
+            )
+        }
+
+        v.rect("div2", ui.Box { h: .Fixed(1.0), style: div_st })
+
+        v.row("tl_h", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+            v.text("t", "Target Language", card_t)
+            draw_badge(mut v, "tl_b", chiaro_core.language_name(s.target_lang), p.status_green, p.status_green_bg)
+        }
+        draw_lang_grid_4(mut v, "tg", majors.view_of(), s.target_lang, false, p)
+    }
+
+    // 4. About / Privacy subtle footer card
+    v.col("set_about", ui.Box { gap: 6.0, style: subtle_st }) { mut v =>
+        v.row("ab_h", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+            v.text("t", "Privacy & About", card_t)
+            draw_badge(mut v, "ab_b", "Private", p.status_green, p.status_green_bg)
+        }
+        v.text_box(
+            "ab_d1",
+            "Speech recognition runs completely offline on your phone. Voice recordings are never uploaded, stored in the cloud, or tracked.",
+            .Fill,
+            .Hug,
+            sec_st,
+        )
+        v.text_box(
+            "ab_d2",
+            "When Auto-Translate is turned on, only the written text is sent to translate into your selected language. No account, no ads, no analytics.",
+            .Fill,
+            .Hug,
+            cap_st,
+        )
+    }
+}
+
+pub fn draw(s: State, mut v: ui.View<Msg>) {
+    let p = chiaro_palette(s.dark_mode)
+    let bg_st = v.style(style_backdrop(p))
+    let brand_st = v.style(ui.Style { font: font_display(), color: .Some(p.text_primary) })
+    let cmp_btn = v.style(style_compact_pill(p))
+    let scroll_st = v.style(ui.Style { overscroll: .Stretch })
+    let nav_st = v.style(style_floating_nav(p))
+
+    let top_pad = if s.inset_top > 12.0 { s.inset_top + 6.0 } else { 44.0 }
+    let bot_pad = if s.inset_bottom > 10.0 { s.inset_bottom + 8.0 } else { 28.0 }
+    let content_w = if s.vp_w > 32.0 { s.vp_w - 32.0 } else { 360.0 }
+
+    v.col("root", ui.Box {
+        h: .Fill
+        gap: 10.0
+        pad: ui.Insets { left: 16.0, top: top_pad, right: 16.0, bottom: bot_pad, specified: true }
+        style: bg_st
+    }) { mut v =>
+        v.row("topbar", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+            v.text("name", "Chiaro", brand_st)
+            v.row("actions", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
+                v.button_styled("theme", if s.dark_mode { "Light" } else { "Dark" }, cmp_btn, .ToggleTheme)
+            }
+        }
+
+        v.scroll("body", ui.Box { h: .Fill, gap: 12.0, style: scroll_st }) { mut v =>
+            match s.tab {
+                .Transcribe => draw_transcribe(s, mut v, p, content_w)
+                .History => draw_history(s, mut v, p)
+                .Models => draw_models(s, mut v, p, content_w)
+                .Settings => draw_settings(s, mut v, p)
+            }
+            v.rect("pad_bot", ui.Box { h: .Fixed(14.0) })
+        }
+
+        v.row("nav_wrap", ui.Box { justify: .Center }) { mut v =>
+            v.row("nav", ui.Box { w: .Hug, gap: 3.0, align: .Center, style: nav_st }) { mut v =>
+                v.button_styled("n_tr", "Transcribe", v.style(style_nav_item(p, s.tab == .Transcribe)), .SelectTab { tab: .Transcribe })
+                v.button_styled("n_hi", "History", v.style(style_nav_item(p, s.tab == .History)), .SelectTab { tab: .History })
+                v.button_styled("n_mo", "Models", v.style(style_nav_item(p, s.tab == .Models)), .SelectTab { tab: .Models })
+                v.button_styled("n_se", "Settings", v.style(style_nav_item(p, s.tab == .Settings)), .SelectTab { tab: .Settings })
+            }
+        }
+    }
+}

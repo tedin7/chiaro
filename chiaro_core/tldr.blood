@@ -1,0 +1,144 @@
+/// Pure-Blood offline extractive TL;DR generator for long voice notes (Italian + English).
+namespace chiaro_core
+
+priv fn ascii_lower_word(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    let i: u64 = 0u64
+    while i < s.len() {
+        let b = s.byte(i)
+        if b >= 0x41u8 && b <= 0x5Au8 {
+            out.push_byte(b + 32u8)
+        } else if (b >= 0x61u8 && b <= 0x7Au8) || (b >= 0x30u8 && b <= 0x39u8) || b >= 0x80u8 {
+            out.push_byte(b)
+        }
+        i += 1u64
+    }
+    if (try out.to_str()) is .Ok(res) { res } else { "" }
+}
+
+priv fn is_stopword(w: str) -> bool {
+    if w.len() <= 2u64 { return true }
+    // Common Italian & English filler / function words
+    w == "che" || w == "per" || w == "con" || w == "una" || w == "uno" || w == "non"
+        || w == "come" || w == "sono" || w == "anche" || w == "della" || w == "delle"
+        || w == "degli" || w == "dello" || w == "nella" || w == "nelle" || w == "sulla"
+        || w == "questo" || w == "questa" || w == "quello" || w == "quella" || w == "tutto"
+        || w == "tutti" || w == "molto" || w == "poco" || w == "allora" || w == "quindi"
+        || w == "perche" || w == "perché" || w == "cioe" || w == "cioè" || w == "tipo"
+        || w == "proprio" || w == "praticamente" || w == "comunque" || w == "diciamo"
+        || w == "abbiamo" || w == "avete" || w == "hanno" || w == "siamo" || w == "fatto"
+        || w == "the" || w == "and" || w == "for" || w == "that" || w == "this" || w == "with"
+        || w == "have" || w == "from" || w == "they" || w == "will" || w == "would"
+        || w == "there" || w == "their" || w == "about" || w == "which" || w == "when"
+        || w == "just" || w == "like" || w == "really" || w == "actually" || w == "basically"
+}
+
+priv fn split_sentences(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let cur = std.bytes.Bytes.new()
+    let i: u64 = 0u64
+    while i < text.len() {
+        let b = text.byte(i)
+        cur.push_byte(b)
+        let is_end = b == 0x2Eu8 || b == 0x3Fu8 || b == 0x21u8 || b == 0x0Au8
+        if is_end {
+            if (try cur.to_str()) is .Ok(raw) {
+                let t = raw.trim()
+                if t.len() >= 12u64 {
+                    out.push(move t)
+                }
+            }
+            cur.clear()
+        }
+        i += 1u64
+    }
+    if !cur.is_empty() {
+        if (try cur.to_str()) is .Ok(raw) {
+            let t = raw.trim()
+            if t.len() >= 12u64 {
+                out.push(move t)
+            }
+        }
+    }
+    out
+}
+
+priv fn extract_tokens(sent: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let parts = sent.split(" ")
+    let i: u64 = 0u64
+    while i < parts.len() {
+        let w = ascii_lower_word(parts[i])
+        if !w.is_empty() && !is_stopword(w) {
+            out.push(move w)
+        }
+        i += 1u64
+    }
+    out
+}
+
+/// Produce a 2-sentence extractive summary for long voice notes (>= 45 words and >= 4 sentences).
+/// Returns "" for short notes where reading the full transcript is already instantaneous.
+pub fn summarize_offline(text: str) -> str {
+    if count_words(text) < 45u32 { return "" }
+    let sents = split_sentences(text)
+    if sents.len() < 4u64 { return "" }
+
+    // Count content-word frequencies across the full voice note
+    let freq: Map<str, u32> = Map.new()
+    let si: u64 = 0u64
+    while si < sents.len() {
+        let toks = extract_tokens(sents[si])
+        let ti: u64 = 0u64
+        while ti < toks.len() {
+            let w = toks[ti].clone()
+            let prev = freq.lookup(w) ?? 0u32
+            freq.insert(move w, prev + 1u32)
+            ti += 1u64
+        }
+        si += 1u64
+    }
+
+    // Score each sentence by average keyword frequency + slight boost for numbers/questions/lead-in
+    let scores: Vec<u64> = []
+    let i: u64 = 0u64
+    while i < sents.len() {
+        let s = sents[i]
+        let toks = extract_tokens(s)
+        let sum: u64 = 0u64
+        let ti: u64 = 0u64
+        while ti < toks.len() {
+            let f = freq.lookup(toks[ti]) ?? 1u32
+            sum += f.to_u64() * 10u64
+            ti += 1u64
+        }
+        let denom = if toks.len() > 0u64 { toks.len() } else { 1u64 }
+        let score = (sum * 10u64) / (denom + 3u64)
+        let bonus: u64 = if s.contains("?") { 12u64 } else { 0u64 }
+        let pos_bonus: u64 = if i == 0u64 || i + 1u64 == sents.len() { 6u64 } else { 0u64 }
+        scores.push(score + bonus + pos_bonus)
+        i += 1u64
+    }
+
+    // Pick top 2 distinct sentence indices
+    let best1: u64 = 0u64
+    let best2: u64 = 1u64
+    if scores[1u64] > scores[0u64] {
+        best1 = 1u64
+        best2 = 0u64
+    }
+    let j: u64 = 2u64
+    while j < scores.len() {
+        if scores[j] > scores[best1] {
+            best2 = best1
+            best1 = j
+        } else if scores[j] > scores[best2] {
+            best2 = j
+        }
+        j += 1u64
+    }
+
+    let first_idx = if best1 < best2 { best1 } else { best2 }
+    let second_idx = if best1 < best2 { best2 } else { best1 }
+    "${sents[first_idx]} ${sents[second_idx]}"
+}

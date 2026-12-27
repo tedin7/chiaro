@@ -1,0 +1,18 @@
+Chiaro trasforma i messaggi vocali di WhatsApp, Telegram e i file audio in testo chiaro e leggibile direttamente sul tuo telefono.
+
+Come funziona:
+1. Tieni premuto su qualsiasi messaggio vocale in WhatsApp, Telegram o File.
+2. Tocca Condividi e scegli Chiaro.
+3. Leggi subito la trascrizione, senza dover ascoltare l'audio in pubblico o in luoghi rumorosi.
+
+Funzionalità principali:
+- Riconoscimento vocale 100% offline in 99 lingue grazie ai modelli Whisper salvati privatamente sul dispositivo.
+- Scegli il modello più adatto al tuo telefono: Tiny (31 MB), Base (60 MB), Small (190 MB) o Large v3 Turbo (574 MB).
+- Traduzione automatica opzionale in 16 lingue principali quando il vocale è in un'altra lingua, oltre a una modalità di traduzione verso l'inglese completamente offline.
+- Riassunto istantaneo offline per i vocali più lunghi, timestamp attivabili, copia con un tocco e condivisione rapida.
+- Cronologia locale delle trascrizioni con temi Paper White e Granite Dark.
+
+Privacy prima di tutto:
+- I tuoi file audio non lasciano mai il dispositivo.
+- Nessun account, nessuna pubblicità, nessuna telemetria.
+- L'accesso a Internet viene usato solo quando scegli di scaricare un modello vocale o attivi la traduzione opzionale del testo.

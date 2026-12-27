@@ -1,0 +1,78 @@
+Package {
+    name: "chiaro_android"
+    entry: "chiaro_android.main"
+    deps: [
+        Dep { name: "chiaro_core", source: .Path { path: "../chiaro_core" } }
+        Dep {
+            name: "phonema"
+            source: .Git { url: "https://github.com/tedin7/phonema.git", tag: "v0.1.1" }
+            caps: [.Scheduler]
+        }
+        Dep {
+            name: "ui"
+            source: .Blood
+            allow_ffi: true
+            allow_callbacks: ["blood_ui_live_relayout_cb"]
+        }
+        Dep { name: "ui.android", source: .Blood, allow_ffi: true }
+        Dep { name: "motion", source: .Blood }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "blood_android_open",
+            "blood_android_close",
+            "blood_android_event",
+            "blood_android_snapshot",
+            "chiaro_blood_run_job",
+            "chiaro_host_get_insets",
+            "chiaro_host_set_light_bars",
+            "chiaro_host_check_incoming_share",
+            "chiaro_host_transcribe_status",
+            "chiaro_host_transcribe_progress",
+            "chiaro_host_transcribe_meta",
+            "chiaro_host_take_result",
+            "chiaro_host_take_error",
+            "chiaro_host_set_config",
+            "chiaro_host_set_translate_en",
+            "chiaro_host_retranscribe",
+            "chiaro_host_cancel_transcribe",
+            "chiaro_host_copy_clipboard",
+            "chiaro_host_share_text",
+            "chiaro_host_model_exists",
+            "chiaro_host_start_model_download",
+            "chiaro_host_model_download_status",
+            "chiaro_host_model_download_progress",
+            "chiaro_host_delete_model",
+            "chiaro_host_read_history",
+            "chiaro_host_write_history",
+            "chiaro_host_read_settings",
+            "chiaro_host_write_settings",
+            "chiaro_host_start_translate",
+            "chiaro_host_translate_status",
+            "chiaro_host_take_translation",
+            "chiaro_host_job_model_path",
+            "chiaro_host_job_file_name",
+            "chiaro_host_job_lang",
+            "chiaro_host_job_translate_en",
+            "chiaro_host_job_read_model_file",
+            "chiaro_host_job_pcm",
+            "chiaro_host_job_set_progress",
+            "chiaro_host_job_mark_infer_start",
+            "chiaro_host_job_finish",
+        ]
+        common: Link {
+            c_sources: [
+                "android/host/native_activity.c",
+                "android/host/vulkan_android.c",
+                "android/host/vulkan_text_android.c",
+                "android/host/text_android.c",
+                "android/host/text_atlas_android.c",
+                "android/host/bootstrap_android.c",
+                "android/host/chiaro_bridge.c",
+            ]
+            include_dirs: ["android", "android/host"]
+            c_flags: ["-std=c23", "-O2"]
+            libs: ["android", "log", "m", "dl", "mediandk"]
+        }
+    }
+}

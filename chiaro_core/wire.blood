@@ -1,0 +1,215 @@
+/// Wire parsers for Whisper engine output, persistent history TSV, and app settings TSV.
+/// Pure Blood (`caps: []`, zero FFI).
+namespace chiaro_core
+
+priv fn parse_u64_fb(s: str, fb: u64) -> u64 {
+    let opt: Option<u64> = try std.num.parse_u64(s.trim())
+    opt ?? fb
+}
+
+priv fn parse_bool_fb(s: str, fb: bool) -> bool {
+    let t = s.trim()
+    if t == "1" || t == "true" {
+        true
+    } else if t == "0" || t == "false" {
+        false
+    } else {
+        fb
+    }
+}
+
+priv fn sanitize_tsv_field(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    let i: u64 = 0u64
+    while i < s.len() {
+        let b = s.byte(i)
+        if b == 0x09u8 || b == 0x0Au8 || b == 0x0Du8 {
+            out.push_byte(0x20u8)
+        } else {
+            out.push_byte(b)
+        }
+        i += 1u64
+    }
+    if (try out.to_str()) is .Ok(res) { res } else { "" }
+}
+
+/// Decode engine output formatted as:
+///   LANG\t<code>
+///   SEG\t<start_ms>\t<end_ms>\t<text>
+pub fn decode_whisper_output(
+    raw: str,
+    id: u64,
+    file_name: str,
+    audio_ms: u64,
+    infer_ms: u64,
+    model_id: str,
+) -> Transcript {
+    let lang: str = "auto"
+    let segs: Vec<Segment> = []
+    let full = std.bytes.Bytes.new()
+
+    let lines = raw.lines()
+    let i: u64 = 0u64
+    while i < lines.len() {
+        let line = lines[i]
+        if !line.is_empty() {
+            let cols = line.split("\t")
+            if cols.len() >= 2u64 && cols[0u64] == "LANG" {
+                let lc = cols[1u64].trim()
+                if !lc.is_empty() { lang = move lc }
+            } else if cols.len() >= 4u64 && cols[0u64] == "SEG" {
+                let t0 = parse_u64_fb(cols[1u64], 0u64)
+                let t1 = parse_u64_fb(cols[2u64], t0)
+                let txt = cols[3u64].trim()
+                if !txt.is_empty() {
+                    if !full.is_empty() { full.push_byte(0x20u8) }
+                    full.push_str(txt)
+                    segs.push(Segment { start_ms: t0, end_ms: t1, text: move txt })
+                }
+            }
+        }
+        i += 1u64
+    }
+
+    let full_text = if (try full.to_str()) is .Ok(s) { s } else { "" }
+    let tldr = summarize_offline(full_text)
+
+    Transcript {
+        id: id
+        file_name: file_name.clone()
+        detected_lang: move lang
+        audio_ms: audio_ms
+        infer_ms: infer_ms
+        model_id: model_id.clone()
+        full_text: move full_text
+        tldr: move tldr
+        translated_text: ""
+        translated_lang: ""
+        segments: move segs
+    }
+}
+
+/// Encode transcript history (most recent first, max 60 entries) into TSV.
+/// Format: H\tid\tfile\tlang\taudio_ms\tinfer_ms\tmodel\tfull_text\ttldr\ttranslated_lang\ttranslated_text
+pub fn encode_history_tsv(items: [Transcript]) -> str {
+    let out = std.bytes.Bytes.new()
+    let limit = if items.len < 60u64 { items.len } else { 60u64 }
+    let i: u64 = 0u64
+    while i < limit {
+        let t = items[i]
+        out.push_str("H\t")
+        out.push_u64(t.id)
+        out.push_byte(0x09u8)
+        out.push_str(sanitize_tsv_field(t.file_name))
+        out.push_byte(0x09u8)
+        out.push_str(sanitize_tsv_field(t.detected_lang))
+        out.push_byte(0x09u8)
+        out.push_u64(t.audio_ms)
+        out.push_byte(0x09u8)
+        out.push_u64(t.infer_ms)
+        out.push_byte(0x09u8)
+        out.push_str(sanitize_tsv_field(t.model_id))
+        out.push_byte(0x09u8)
+        out.push_str(sanitize_tsv_field(t.full_text))
+        out.push_byte(0x09u8)
+        out.push_str(sanitize_tsv_field(t.tldr))
+        out.push_byte(0x09u8)
+        out.push_str(sanitize_tsv_field(t.translated_lang))
+        out.push_byte(0x09u8)
+        out.push_str(sanitize_tsv_field(t.translated_text))
+        out.push_byte(0x0Au8)
+        i += 1u64
+    }
+    if (try out.to_str()) is .Ok(s) { s } else { "" }
+}
+
+/// Decode transcript history TSV (backwards-compatible with legacy 9-column rows).
+pub fn decode_history_tsv(raw: str) -> Vec<Transcript> {
+    let out: Vec<Transcript> = []
+    let lines = raw.lines()
+    let i: u64 = 0u64
+    while i < lines.len() {
+        let line = lines[i]
+        if !line.is_empty() {
+            let cols = line.split("\t")
+            if cols.len() >= 9u64 && cols[0u64] == "H" {
+                let txt = cols[7u64].trim()
+                if !txt.is_empty() {
+                    let tr_lang = if cols.len() >= 10u64 { cols[9u64].trim() } else { "" }
+                    let tr_text = if cols.len() >= 11u64 { cols[10u64].trim() } else { "" }
+                    out.push(Transcript {
+                        id: parse_u64_fb(cols[1u64], i + 1u64)
+                        file_name: cols[2u64].trim()
+                        detected_lang: cols[3u64].trim()
+                        audio_ms: parse_u64_fb(cols[4u64], 0u64)
+                        infer_ms: parse_u64_fb(cols[5u64], 0u64)
+                        model_id: cols[6u64].trim()
+                        full_text: move txt
+                        tldr: cols[8u64].trim()
+                        translated_text: move tr_text
+                        translated_lang: move tr_lang
+                        segments: []
+                    })
+                }
+            }
+        }
+        i += 1u64
+    }
+    out
+}
+
+/// Encode persistent app settings into a resilient key\tvalue TSV document.
+pub fn encode_settings_tsv(s: AppSettings) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("dark_mode\t")
+    out.push_str(if s.dark_mode { "1" } else { "0" })
+    out.push_byte(0x0Au8)
+    out.push_str("input_lang\t")
+    out.push_str(sanitize_tsv_field(s.input_lang))
+    out.push_byte(0x0Au8)
+    out.push_str("auto_translate\t")
+    out.push_str(if s.auto_translate { "1" } else { "0" })
+    out.push_byte(0x0Au8)
+    out.push_str("target_lang\t")
+    out.push_str(sanitize_tsv_field(s.target_lang))
+    out.push_byte(0x0Au8)
+    out.push_str("offline_en_mode\t")
+    out.push_str(if s.offline_en_mode { "1" } else { "0" })
+    out.push_byte(0x0Au8)
+    out.push_str("active_model_id\t")
+    out.push_str(sanitize_tsv_field(s.active_model_id))
+    out.push_byte(0x0Au8)
+    if (try out.to_str()) is .Ok(res) { res } else { "" }
+}
+
+/// Decode persistent app settings TSV, preserving sensible defaults for missing fields.
+pub fn decode_settings_tsv(raw: str) -> AppSettings {
+    let s = AppSettings {}
+    let lines = raw.lines()
+    let i: u64 = 0u64
+    while i < lines.len() {
+        let line = lines[i]
+        if !line.is_empty() {
+            let cols = line.split("\t")
+            if cols.len() >= 2u64 {
+                let k = cols[0u64].trim()
+                let v = cols[1u64].trim()
+                if k == "dark_mode" {
+                    s.dark_mode = parse_bool_fb(v, s.dark_mode)
+                } else if k == "input_lang" && !v.is_empty() {
+                    s.input_lang = move v
+                } else if k == "auto_translate" {
+                    s.auto_translate = parse_bool_fb(v, s.auto_translate)
+                } else if k == "target_lang" && !v.is_empty() {
+                    s.target_lang = move v
+                } else if k == "offline_en_mode" {
+                    s.offline_en_mode = parse_bool_fb(v, s.offline_en_mode)
+                } else if k == "active_model_id" && !v.is_empty() {
+                    s.active_model_id = move v
+                }
+            }
+        }
+        i += 1u64
+    }
+    s
+}

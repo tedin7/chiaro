@@ -1,0 +1,326 @@
+/// Core models, 99-language Whisper catalog, settings, and formatters for Chiaro.
+/// Pure Blood (`caps: []`, zero FFI).
+namespace chiaro_core
+
+pub struct LanguageOption {
+    pub code: str
+    pub name: str
+}
+
+/// 16 major quick-select languages plus Auto-detect (covering all 99 Whisper languages).
+pub fn input_languages() -> Vec<LanguageOption> {
+    [
+        LanguageOption { code: "auto", name: "Auto (99 languages)" },
+        LanguageOption { code: "it", name: "Italian" },
+        LanguageOption { code: "en", name: "English" },
+        LanguageOption { code: "es", name: "Spanish" },
+        LanguageOption { code: "fr", name: "French" },
+        LanguageOption { code: "de", name: "German" },
+        LanguageOption { code: "pt", name: "Portuguese" },
+        LanguageOption { code: "ja", name: "Japanese" },
+        LanguageOption { code: "zh", name: "Chinese" },
+        LanguageOption { code: "ar", name: "Arabic" },
+        LanguageOption { code: "ru", name: "Russian" },
+        LanguageOption { code: "nl", name: "Dutch" },
+        LanguageOption { code: "pl", name: "Polish" },
+        LanguageOption { code: "tr", name: "Turkish" },
+        LanguageOption { code: "uk", name: "Ukrainian" },
+        LanguageOption { code: "ko", name: "Korean" },
+        LanguageOption { code: "hi", name: "Hindi" },
+    ]
+}
+
+/// 16 major target languages for automatic and on-demand translation.
+pub fn target_languages() -> Vec<LanguageOption> {
+    [
+        LanguageOption { code: "it", name: "Italian" },
+        LanguageOption { code: "en", name: "English" },
+        LanguageOption { code: "es", name: "Spanish" },
+        LanguageOption { code: "fr", name: "French" },
+        LanguageOption { code: "de", name: "German" },
+        LanguageOption { code: "pt", name: "Portuguese" },
+        LanguageOption { code: "ja", name: "Japanese" },
+        LanguageOption { code: "zh", name: "Chinese" },
+        LanguageOption { code: "ar", name: "Arabic" },
+        LanguageOption { code: "ru", name: "Russian" },
+        LanguageOption { code: "nl", name: "Dutch" },
+        LanguageOption { code: "pl", name: "Polish" },
+        LanguageOption { code: "tr", name: "Turkish" },
+        LanguageOption { code: "uk", name: "Ukrainian" },
+        LanguageOption { code: "ko", name: "Korean" },
+        LanguageOption { code: "hi", name: "Hindi" },
+    ]
+}
+
+/// Human-readable English name for all 99 Whisper ISO-639-1 language codes.
+pub fn language_name(code: str) -> str {
+    match code {
+        "auto" => "Auto"
+        "en" => "English"
+        "zh" => "Chinese"
+        "de" => "German"
+        "es" => "Spanish"
+        "ru" => "Russian"
+        "ko" => "Korean"
+        "fr" => "French"
+        "ja" => "Japanese"
+        "pt" => "Portuguese"
+        "tr" => "Turkish"
+        "pl" => "Polish"
+        "ca" => "Catalan"
+        "nl" => "Dutch"
+        "ar" => "Arabic"
+        "sv" => "Swedish"
+        "it" => "Italian"
+        "id" => "Indonesian"
+        "hi" => "Hindi"
+        "fi" => "Finnish"
+        "vi" => "Vietnamese"
+        "he" => "Hebrew"
+        "iw" => "Hebrew"
+        "uk" => "Ukrainian"
+        "el" => "Greek"
+        "ms" => "Malay"
+        "cs" => "Czech"
+        "ro" => "Romanian"
+        "da" => "Danish"
+        "hu" => "Hungarian"
+        "ta" => "Tamil"
+        "no" => "Norwegian"
+        "th" => "Thai"
+        "ur" => "Urdu"
+        "hr" => "Croatian"
+        "bg" => "Bulgarian"
+        "lt" => "Lithuanian"
+        "la" => "Latin"
+        "mi" => "Maori"
+        "ml" => "Malayalam"
+        "cy" => "Welsh"
+        "sk" => "Slovak"
+        "te" => "Telugu"
+        "fa" => "Persian"
+        "lv" => "Latvian"
+        "bn" => "Bengali"
+        "sr" => "Serbian"
+        "az" => "Azerbaijani"
+        "sl" => "Slovenian"
+        "kn" => "Kannada"
+        "et" => "Estonian"
+        "mk" => "Macedonian"
+        "br" => "Breton"
+        "eu" => "Basque"
+        "is" => "Icelandic"
+        "hy" => "Armenian"
+        "ne" => "Nepali"
+        "mn" => "Mongolian"
+        "bs" => "Bosnian"
+        "kk" => "Kazakh"
+        "sq" => "Albanian"
+        "sw" => "Swahili"
+        "gl" => "Galician"
+        "mr" => "Marathi"
+        "pa" => "Punjabi"
+        "si" => "Sinhala"
+        "km" => "Khmer"
+        "sn" => "Shona"
+        "yo" => "Yoruba"
+        "so" => "Somali"
+        "af" => "Afrikaans"
+        "oc" => "Occitan"
+        "ka" => "Georgian"
+        "be" => "Belarusian"
+        "tg" => "Tajik"
+        "sd" => "Sindhi"
+        "gu" => "Gujarati"
+        "am" => "Amharic"
+        "yi" => "Yiddish"
+        "lo" => "Lao"
+        "uz" => "Uzbek"
+        "fo" => "Faroese"
+        "ht" => "Haitian Creole"
+        "ps" => "Pashto"
+        "tk" => "Turkmen"
+        "nn" => "Nynorsk"
+        "mt" => "Maltese"
+        "sa" => "Sanskrit"
+        "lb" => "Luxembourgish"
+        "my" => "Myanmar"
+        "bo" => "Tibetan"
+        "tl" => "Tagalog"
+        "mg" => "Malagasy"
+        "as" => "Assamese"
+        "tt" => "Tatar"
+        "haw" => "Hawaiian"
+        "ln" => "Lingala"
+        "ha" => "Hausa"
+        "ba" => "Bashkir"
+        "jw" => "Javanese"
+        "jv" => "Javanese"
+        "su" => "Sundanese"
+        "yue" => "Cantonese"
+        _ => code.clone()
+    }
+}
+
+/// Uppercase short language tag for compact UI badges (e.g. "en" -> "EN").
+pub fn lang_short_code(code: str) -> str {
+    if code.is_empty() { return "AUTO" }
+    let out = std.bytes.Bytes.with_capacity(code.len())
+    let i: u64 = 0u64
+    while i < code.len() {
+        let b = code.byte(i)
+        if b >= 0x61u8 && b <= 0x7Au8 {
+            out.push_byte(b - 32u8)
+        } else {
+            out.push_byte(b)
+        }
+        i += 1u64
+    }
+    if (try out.to_str()) is .Ok(res) { res } else { code.clone() }
+}
+
+pub struct AppSettings {
+    pub dark_mode: bool = false
+    pub input_lang: str = "auto"
+    pub auto_translate: bool = true
+    pub target_lang: str = "it"
+    pub offline_en_mode: bool = false
+    pub active_model_id: str = "small"
+}
+
+pub struct Segment {
+    pub start_ms: u64 = 0u64
+    pub end_ms: u64 = 0u64
+    pub text: str = ""
+}
+
+pub struct Transcript {
+    pub id: u64 = 0u64
+    pub file_name: str = ""
+    pub detected_lang: str = "auto"
+    pub audio_ms: u64 = 0u64
+    pub infer_ms: u64 = 0u64
+    pub model_id: str = "small"
+    pub full_text: str = ""
+    pub tldr: str = ""
+    pub translated_text: str = ""
+    pub translated_lang: str = ""
+    pub segments: Vec<Segment> = []
+}
+
+pub struct ModelSpec {
+    pub id: str
+    pub title: str
+    pub file_name: str
+    pub size_mb: u32
+    pub summary: str
+    pub url: str
+}
+
+pub fn available_models() -> Vec<ModelSpec> {
+    [
+        ModelSpec {
+            id: "tiny"
+            title: "Tiny Q5_1 · Ultra-Fast"
+            file_name: "ggml-tiny-q5_1.bin"
+            size_mb: 31u32
+            summary: "Instant offline transcription across 99 languages. Ideal for quick short notes."
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin"
+        },
+        ModelSpec {
+            id: "base"
+            title: "Base Q5_1 · Fast"
+            file_name: "ggml-base-q5_1.bin"
+            size_mb: 60u32
+            summary: "Very fast on-device transcription with solid accuracy for clear voice messages."
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
+        },
+        ModelSpec {
+            id: "small"
+            title: "Small Q5_1 · Balanced"
+            file_name: "ggml-small-q5_1.bin"
+            size_mb: 190u32
+            summary: "Recommended everyday balance of speed, clean punctuation, and 99-language accuracy."
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
+        },
+        ModelSpec {
+            id: "turbo"
+            title: "Large v3 Turbo Q5_0 · Studio"
+            file_name: "ggml-large-v3-turbo-q5_0.bin"
+            size_mb: 574u32
+            summary: "Highest accuracy for noisy environments, fast speech, accents, and specialized terms."
+            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
+        },
+    ]
+}
+
+pub fn find_model_spec(id: str) -> Option<ModelSpec> {
+    let all = available_models()
+    let i: u64 = 0u64
+    while i < all.len() {
+        if all[i].id == id {
+            return .Some(ModelSpec {
+                id: all[i].id.clone()
+                title: all[i].title.clone()
+                file_name: all[i].file_name.clone()
+                size_mb: all[i].size_mb
+                summary: all[i].summary.clone()
+                url: all[i].url.clone()
+            })
+        }
+        i += 1u64
+    }
+    .None
+}
+
+pub fn format_ts_ms(ms: u64) -> str {
+    let total_sec = ms / 1000u64
+    let mins = total_sec / 60u64
+    let secs = total_sec % 60u64
+    if secs < 10u64 {
+        "${mins}:0${secs}"
+    } else {
+        "${mins}:${secs}"
+    }
+}
+
+pub fn format_speed_ratio(audio_ms: u64, infer_ms: u64) -> str {
+    if audio_ms == 0u64 || infer_ms == 0u64 { return "" }
+    let x10 = (audio_ms * 10u64) / infer_ms
+    let whole = x10 / 10u64
+    let frac = x10 % 10u64
+    "${whole}.${frac}x realtime"
+}
+
+pub fn count_words(s: str) -> u32 {
+    let words: u32 = 0u32
+    let in_word = false
+    let i: u64 = 0u64
+    while i < s.len() {
+        let b = s.byte(i)
+        let ws = b == 0x20u8 || b == 0x09u8 || b == 0x0Au8 || b == 0x0Du8
+        if ws {
+            in_word = false
+        } else if !in_word {
+            words += 1u32
+            in_word = true
+        }
+        i += 1u64
+    }
+    words
+}
+
+pub fn format_transcript_with_timestamps(t: Transcript) -> str {
+    if t.segments.is_empty() { return t.full_text.clone() }
+    let out = std.bytes.Bytes.new()
+    let i: u64 = 0u64
+    while i < t.segments.len() {
+        if i > 0u64 { out.push_byte(0x0Au8) }
+        out.push_str("[")
+        out.push_str(format_ts_ms(t.segments[i].start_ms))
+        out.push_str("] ")
+        out.push_str(t.segments[i].text)
+        i += 1u64
+    }
+    if (try out.to_str()) is .Ok(res) { res } else { t.full_text.clone() }
+}

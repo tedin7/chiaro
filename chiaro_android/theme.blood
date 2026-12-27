@@ -1,0 +1,459 @@
+/// Material 3 Expressive + Apple Liquid Glass Paper White (#F9F8F6) & Granite Dark (#121211) theme.
+namespace chiaro_android
+
+pub struct Palette {
+    pub is_dark: bool
+    pub bg_canvas: ui.Color
+    pub bg_card: ui.Color
+    pub bg_card_hover: ui.Color
+    pub bg_card_pressed: ui.Color
+    pub bg_inner: ui.Color
+    pub bg_nav: ui.Color
+    pub bg_chip: ui.Color
+    pub bg_chip_active: ui.Color
+    pub border_subtle: ui.Color
+    pub border_strong: ui.Color
+    pub text_primary: ui.Color
+    pub text_secondary: ui.Color
+    pub text_muted: ui.Color
+    pub text_on_accent: ui.Color
+    pub accent: ui.Color
+    pub accent_dim: ui.Color
+    pub status_green: ui.Color
+    pub status_green_bg: ui.Color
+    pub status_amber: ui.Color
+    pub status_amber_bg: ui.Color
+    pub status_red: ui.Color
+    pub status_red_bg: ui.Color
+    pub track_bg: ui.Color
+    pub shadow_alpha: f32
+}
+
+pub fn paper_white_palette() -> Palette {
+    Palette {
+        is_dark: false
+        bg_canvas: ui.Color.from_rgb(0xF9F8F6u32, 1.0)
+        bg_card: ui.Color.from_rgb(0xFFFFFFu32, 0.90)
+        bg_card_hover: ui.Color.from_rgb(0xF5F3EFu32, 0.94)
+        bg_card_pressed: ui.Color.from_rgb(0xEEEDE9u32, 0.98)
+        bg_inner: ui.Color.from_rgb(0xF2F0ECu32, 0.84)
+        bg_nav: ui.Color.from_rgb(0xFFFFFFu32, 0.88)
+        bg_chip: ui.Color.from_rgb(0xF3F1EDu32, 0.88)
+        bg_chip_active: ui.Color.from_rgb(0xFDEEE1u32, 0.96)
+        border_subtle: ui.Color.from_rgb(0xE6E3DDu32, 0.92)
+        border_strong: ui.Color.from_rgb(0xD2CEC6u32, 0.95)
+        text_primary: ui.Color.from_rgb(0x1F1D1Cu32, 1.0)
+        text_secondary: ui.Color.from_rgb(0x5A5348u32, 1.0)
+        text_muted: ui.Color.from_rgb(0x827A6Cu32, 1.0)
+        text_on_accent: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        accent: ui.Color.from_rgb(0xC67139u32, 1.0)
+        accent_dim: ui.Color.from_rgb(0xFDEEE1u32, 1.0)
+        status_green: ui.Color.from_rgb(0x3E5228u32, 1.0)
+        status_green_bg: ui.Color.from_rgb(0xE2EFE5u32, 0.88)
+        status_amber: ui.Color.from_rgb(0x8C491Au32, 1.0)
+        status_amber_bg: ui.Color.from_rgb(0xFDEEE1u32, 0.88)
+        status_red: ui.Color.from_rgb(0x8F3322u32, 1.0)
+        status_red_bg: ui.Color.from_rgb(0xF5DCDDu32, 0.90)
+        track_bg: ui.Color.from_rgb(0xE5E3DEu32, 0.94)
+        shadow_alpha: 0.08
+    }
+}
+
+pub fn granite_dark_palette() -> Palette {
+    Palette {
+        is_dark: true
+        bg_canvas: ui.Color.from_rgb(0x121211u32, 1.0)
+        bg_card: ui.Color.from_rgb(0x1D1C1Au32, 0.86)
+        bg_card_hover: ui.Color.from_rgb(0x252320u32, 0.90)
+        bg_card_pressed: ui.Color.from_rgb(0x2C2926u32, 0.96)
+        bg_inner: ui.Color.from_rgb(0x171614u32, 0.84)
+        bg_nav: ui.Color.from_rgb(0x1F1E1Cu32, 0.88)
+        bg_chip: ui.Color.from_rgb(0x21201Eu32, 0.88)
+        bg_chip_active: ui.Color.from_rgb(0x3A2619u32, 0.94)
+        border_subtle: ui.Color.from_rgb(0x312F2Bu32, 0.92)
+        border_strong: ui.Color.from_rgb(0x47433Cu32, 0.96)
+        text_primary: ui.Color.from_rgb(0xF3F0EAu32, 1.0)
+        text_secondary: ui.Color.from_rgb(0xBBB3A7u32, 1.0)
+        text_muted: ui.Color.from_rgb(0x837C71u32, 1.0)
+        text_on_accent: ui.Color.from_rgb(0xFFFFFFu32, 1.0)
+        accent: ui.Color.from_rgb(0xD9824Au32, 1.0)
+        accent_dim: ui.Color.from_rgb(0x3A2619u32, 1.0)
+        status_green: ui.Color.from_rgb(0x9BC980u32, 1.0)
+        status_green_bg: ui.Color.from_rgb(0x1E2C1Eu32, 0.88)
+        status_amber: ui.Color.from_rgb(0xE6A86Au32, 1.0)
+        status_amber_bg: ui.Color.from_rgb(0x342416u32, 0.88)
+        status_red: ui.Color.from_rgb(0xE67E6Eu32, 1.0)
+        status_red_bg: ui.Color.from_rgb(0x361E1Bu32, 0.90)
+        track_bg: ui.Color.from_rgb(0x2E2C28u32, 0.94)
+        shadow_alpha: 0.30
+    }
+}
+
+pub fn chiaro_palette(dark: bool) -> Palette {
+    if dark { granite_dark_palette() } else { paper_white_palette() }
+}
+
+pub fn glass_rim(p: Palette) -> ui.GlassRim {
+    ui.GlassRim {
+        width: 1.0
+        glow_spread: if p.is_dark { 11.0 } else { 9.0 }
+        glow: if p.is_dark { 0.06 } else { 0.04 }
+        prism: 0.0
+        sheen: if p.is_dark { 0.42 } else { 0.56 }
+        corner: 0.40
+        wash: if p.is_dark { 0.025 } else { 0.02 }
+    }
+}
+
+pub fn glass_rim_pill(p: Palette) -> ui.GlassRim {
+    ui.GlassRim {
+        width: 1.0
+        glow_spread: if p.is_dark { 12.0 } else { 10.0 }
+        glow: if p.is_dark { 0.07 } else { 0.05 }
+        prism: 0.0
+        sheen: if p.is_dark { 0.48 } else { 0.64 }
+        corner: 0.45
+        wash: if p.is_dark { 0.03 } else { 0.025 }
+    }
+}
+
+pub fn style_backdrop(p: Palette) -> ui.Style {
+    ui.Style { bg: .Some(p.bg_canvas) }
+}
+
+pub fn style_hero_card(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.all(18.0)
+        radius: 22.0
+        corners: .Squircle
+        bg: .Some(p.bg_card)
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        glass: .Surface
+        glass_rim: .Some(glass_rim(p))
+        shadow_blur: 16.0
+        shadow_dy: 4.0
+        shadow_alpha: p.shadow_alpha
+        clip_children: true
+    }
+}
+
+pub fn style_card(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.all(15.0)
+        radius: 20.0
+        corners: .Squircle
+        bg: .Some(p.bg_card)
+        hover_bg: .Some(p.bg_card_hover)
+        pressed_bg: .Some(p.bg_card_pressed)
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        glass: .Surface
+        glass_rim: .Some(glass_rim(p))
+        shadow_blur: 12.0
+        shadow_dy: 3.0
+        shadow_alpha: p.shadow_alpha
+        clip_children: true
+    }
+}
+
+pub fn style_subtle_card(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.all(15.0)
+        radius: 18.0
+        corners: .Squircle
+        bg: .Some(p.bg_inner)
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        glass: .Surface
+        glass_rim: .Some(glass_rim(p))
+        clip_children: true
+    }
+}
+
+pub fn style_translation_card(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.all(18.0)
+        radius: 22.0
+        corners: .Squircle
+        bg: .Some(p.status_green_bg)
+        border_w: 1.0
+        border: .Some(ui.Color.with_alpha(p.status_green, 0.34))
+        glass: .Surface
+        glass_rim: .Some(glass_rim(p))
+        shadow_blur: 14.0
+        shadow_dy: 4.0
+        shadow_alpha: p.shadow_alpha
+        clip_children: true
+    }
+}
+
+pub fn style_sage_card(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.all(14.0)
+        radius: 18.0
+        corners: .Squircle
+        bg: .Some(p.status_green_bg)
+        border_w: 1.0
+        border: .Some(ui.Color.with_alpha(p.status_green, 0.28))
+        glass: .Surface
+        glass_rim: .Some(glass_rim(p))
+        clip_children: true
+    }
+}
+
+pub fn style_amber_card(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.all(14.0)
+        radius: 18.0
+        corners: .Squircle
+        bg: .Some(p.status_amber_bg)
+        border_w: 1.0
+        border: .Some(ui.Color.with_alpha(p.accent, 0.35))
+        glass: .Surface
+        glass_rim: .Some(glass_rim(p))
+        clip_children: true
+    }
+}
+
+pub fn style_translating_pill(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(14.0, 9.0)
+        corners: .Capsule
+        bg: .Some(p.status_amber_bg)
+        border_w: 1.0
+        border: .Some(ui.Color.with_alpha(p.accent, 0.38))
+        glass: .Pill
+        glass_rim: .Some(glass_rim_pill(p))
+    }
+}
+
+pub fn style_sheet(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(0.0, 2.0)
+        radius: 20.0
+        corners: .Squircle
+        bg: .Some(p.bg_card)
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        glass: .Surface
+        glass_rim: .Some(glass_rim(p))
+        shadow_blur: 12.0
+        shadow_dy: 3.0
+        shadow_alpha: p.shadow_alpha
+        clip_children: true
+    }
+}
+
+pub fn style_row(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(14.0, 12.0)
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(p.bg_card_hover)
+        pressed_bg: .Some(p.bg_card_pressed)
+    }
+}
+
+pub fn style_divider(p: Palette) -> ui.Style {
+    ui.Style { bg: .Some(p.border_subtle) }
+}
+
+pub fn style_primary_pill(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(16.0, 9.5)
+        corners: .Capsule
+        bg: .Some(p.accent)
+        pressed_bg: .Some(ui.Color.mix_srgb(p.accent, p.text_primary, 0.18))
+        border_w: 0.0
+        color: .Some(p.text_on_accent)
+        font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD)
+        glass: .Pill
+        glass_rim: .Some(glass_rim_pill(p))
+        shadow_blur: 8.0
+        shadow_dy: 2.0
+        shadow_alpha: p.shadow_alpha
+    }
+}
+
+pub fn style_sage_primary_pill(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(16.0, 9.5)
+        corners: .Capsule
+        bg: .Some(p.status_green)
+        pressed_bg: .Some(ui.Color.mix_srgb(p.status_green, p.text_primary, 0.18))
+        border_w: 0.0
+        color: .Some(if p.is_dark { p.bg_canvas } else { p.text_on_accent })
+        font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD)
+        glass: .Pill
+        glass_rim: .Some(glass_rim_pill(p))
+        shadow_blur: 8.0
+        shadow_dy: 2.0
+        shadow_alpha: p.shadow_alpha
+    }
+}
+
+pub fn style_secondary_pill(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(14.0, 8.5)
+        corners: .Capsule
+        bg: .Some(p.bg_chip)
+        pressed_bg: .Some(p.bg_card_pressed)
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        color: .Some(p.text_primary)
+        font: ui.Font.sized(13.0, ui.FACE_MEDIUM)
+        glass: .Pill
+    }
+}
+
+pub fn style_compact_pill(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(11.5, 6.5)
+        corners: .Capsule
+        bg: .Some(p.bg_chip)
+        pressed_bg: .Some(p.bg_card_pressed)
+        border_w: 1.0
+        border: .Some(p.border_subtle)
+        color: .Some(p.text_primary)
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM)
+        glass: .Pill
+    }
+}
+
+pub fn style_status_pill(p: Palette, highlighted: bool) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(10.5, 5.5)
+        corners: .Capsule
+        bg: .Some(if highlighted { p.bg_chip_active } else { p.bg_chip })
+        pressed_bg: .Some(p.bg_card_pressed)
+        border_w: 1.0
+        border: .Some(if highlighted { ui.Color.with_alpha(p.accent, 0.55) } else { p.border_subtle })
+        color: .Some(if highlighted { p.status_amber } else { p.text_secondary })
+        font: ui.Font.sized(11.5, ui.FACE_SEMIBOLD)
+        glass: .Pill
+    }
+}
+
+pub fn style_toggle_pill(p: Palette, on: bool) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(15.0, 7.0)
+        corners: .Capsule
+        bg: .Some(if on { p.accent } else { p.bg_inner })
+        pressed_bg: .Some(if on { ui.Color.mix_srgb(p.accent, p.text_primary, 0.16) } else { p.bg_card_pressed })
+        border_w: if on { 0.0 } else { 1.0 }
+        border: .Some(if on { p.accent } else { p.border_strong })
+        color: .Some(if on { p.text_on_accent } else { p.text_muted })
+        font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD)
+        glass: .Pill
+        glass_rim: if on { .Some(glass_rim_pill(p)) } else { .None }
+    }
+}
+
+pub fn style_segment_pill(p: Palette, active: bool) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(12.0, 9.5)
+        corners: .Capsule
+        bg: .Some(if active { p.accent } else { p.bg_chip })
+        pressed_bg: .Some(p.bg_card_pressed)
+        border_w: if active { 0.0 } else { 1.0 }
+        border: .Some(if active { p.accent } else { p.border_subtle })
+        color: .Some(if active { p.text_on_accent } else { p.text_secondary })
+        font: ui.Font.sized(13.0, if active { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM })
+        glass: .Pill
+        glass_rim: if active { .Some(glass_rim_pill(p)) } else { .None }
+    }
+}
+
+pub fn style_lang_auto_pill(p: Palette, active: bool) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(14.0, 9.5)
+        corners: .Capsule
+        bg: .Some(if active { p.bg_chip_active } else { p.bg_chip })
+        pressed_bg: .Some(p.bg_card_pressed)
+        border_w: 1.0
+        border: .Some(if active { p.accent } else { p.border_subtle })
+        color: .Some(if active { p.status_amber } else { p.text_primary })
+        font: ui.Font.sized(12.5, if active { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM })
+        glass: .Pill
+        glass_rim: if active { .Some(glass_rim_pill(p)) } else { .None }
+    }
+}
+
+pub fn style_lang_pill(p: Palette, active: bool) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(4.0, 7.5)
+        corners: .Capsule
+        bg: .Some(if active { p.bg_chip_active } else { p.bg_chip })
+        pressed_bg: .Some(p.bg_card_pressed)
+        border_w: 1.0
+        border: .Some(if active { p.accent } else { p.border_subtle })
+        color: .Some(if active { p.status_amber } else { p.text_secondary })
+        font: ui.Font.sized(11.5, if active { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM })
+        glass: .Pill
+        glass_rim: if active { .Some(glass_rim_pill(p)) } else { .None }
+    }
+}
+
+pub fn style_badge(fg: ui.Color, bg: ui.Color) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(9.0, 3.5)
+        corners: .Capsule
+        bg: .Some(bg)
+        border_w: 1.0
+        border: .Some(ui.Color.with_alpha(fg, 0.25))
+        color: .Some(fg)
+        font: ui.Font.sized(11.0, ui.FACE_SEMIBOLD)
+    }
+}
+
+pub fn style_floating_nav(p: Palette) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(6.0, 5.0)
+        corners: .Capsule
+        bg: .Some(p.bg_nav)
+        border_w: 1.0
+        border: .Some(p.border_strong)
+        glass: .Pill
+        glass_rim: .Some(glass_rim_pill(p))
+        shadow_blur: 20.0
+        shadow_dy: 6.0
+        shadow_alpha: if p.is_dark { 0.40 } else { 0.13 }
+        clip_children: true
+    }
+}
+
+pub fn style_nav_item(p: Palette, active: bool) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(11.0, 8.5)
+        corners: .Capsule
+        bg: .Some(if active { p.accent } else { ui.Color.clear() })
+        pressed_bg: .Some(p.bg_card_pressed)
+        border_w: 0.0
+        color: .Some(if active { p.text_on_accent } else { p.text_secondary })
+        font: ui.Font.sized(12.5, if active { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM })
+    }
+}
+
+pub fn font_display() -> ui.Font {
+    ui.Font { size_pt: 26.0, face: ui.FACE_BOLD, tabular_digits: true }
+}
+
+pub fn font_title() -> ui.Font {
+    ui.Font { size_pt: 17.5, face: ui.FACE_SEMIBOLD }
+}
+
+pub fn font_card_title() -> ui.Font {
+    ui.Font { size_pt: 15.0, face: ui.FACE_SEMIBOLD }
+}
+
+pub fn font_transcript() -> ui.Font {
+    ui.Font { size_pt: 15.5, face: ui.FACE_REGULAR }
+}
+
+pub fn font_body() -> ui.Font {
+    ui.Font { size_pt: 13.5, face: ui.FACE_REGULAR }
+}
+
+pub fn font_caption() -> ui.Font {
+    ui.Font { size_pt: 11.5, face: ui.FACE_MEDIUM, tabular_digits: true }
+}

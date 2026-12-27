@@ -1,0 +1,3 @@
+Workspace {
+    members: ["chiaro_core", "chiaro_android"]
+}

@@ -1,0 +1,877 @@
+/// Android NativeActivity entrypoints, settings persistence, and background Whisper + Translation orchestration.
+namespace chiaro_android
+
+extern service ChiaroHost {
+    fn get_insets(@ptr mut out_ltrb: [f32]) = "chiaro_host_get_insets"
+    fn set_light_bars(light: u32) = "chiaro_host_set_light_bars"
+    fn check_incoming_share() -> u32 = "chiaro_host_check_incoming_share"
+    fn transcribe_status() -> u32 = "chiaro_host_transcribe_status"
+    fn transcribe_progress() -> u32 = "chiaro_host_transcribe_progress"
+    fn transcribe_meta(@ptr mut out_meta: [u64]) = "chiaro_host_transcribe_meta"
+    fn take_result(mut out: [u8], mut need: u64) -> u64 = "chiaro_host_take_result"
+    fn take_error(mut out: [u8], mut need: u64) -> u64 = "chiaro_host_take_error"
+    fn set_config(model_file: [u8], lang: [u8]) = "chiaro_host_set_config"
+    fn set_translate_en(enable: u32) = "chiaro_host_set_translate_en"
+    fn retranscribe() -> u32 = "chiaro_host_retranscribe"
+    fn cancel_transcribe() = "chiaro_host_cancel_transcribe"
+    fn copy_clipboard(text: [u8]) -> u32 = "chiaro_host_copy_clipboard"
+    fn share_text(text: [u8]) -> u32 = "chiaro_host_share_text"
+    fn model_exists(file_name: [u8]) -> u32 = "chiaro_host_model_exists"
+    fn start_model_download(file_name: [u8], url: [u8]) -> u32 = "chiaro_host_start_model_download"
+    fn model_download_status() -> u32 = "chiaro_host_model_download_status"
+    fn model_download_progress() -> u32 = "chiaro_host_model_download_progress"
+    fn delete_model(file_name: [u8]) -> u32 = "chiaro_host_delete_model"
+    fn read_history(mut out: [u8], mut need: u64) -> u64 = "chiaro_host_read_history"
+    fn write_history(data: [u8]) -> u32 = "chiaro_host_write_history"
+    fn read_settings(mut out: [u8], mut need: u64) -> u64 = "chiaro_host_read_settings"
+    fn write_settings(data: [u8]) -> u32 = "chiaro_host_write_settings"
+    fn start_translate(text: [u8], src_lang: [u8], dst_lang: [u8]) -> u32 = "chiaro_host_start_translate"
+    fn translate_status() -> u32 = "chiaro_host_translate_status"
+    fn take_translation(mut out: [u8], mut need: u64) -> u64 = "chiaro_host_take_translation"
+    fn job_model_path(mut out: [u8], mut need: u64) -> u64 = "chiaro_host_job_model_path"
+    fn job_file_name(mut out: [u8], mut need: u64) -> u64 = "chiaro_host_job_file_name"
+    fn job_lang(mut out: [u8], mut need: u64) -> u64 = "chiaro_host_job_lang"
+    fn job_translate_en() -> u32 = "chiaro_host_job_translate_en"
+    fn job_read_model_file(mut out: [u8], mut need: u64) -> u64 = "chiaro_host_job_read_model_file"
+    fn job_pcm(mut out: [f32], mut need: u64) -> u64 = "chiaro_host_job_pcm"
+    fn job_set_progress(pct: u32) = "chiaro_host_job_set_progress"
+    fn job_mark_infer_start() = "chiaro_host_job_mark_infer_start"
+    fn job_finish(result: [u8], ok: u32) = "chiaro_host_job_finish"
+}
+
+struct CachedWhisperModel {
+    path: str
+    model: phonema.WhisperModel
+}
+
+struct App {
+    state: State
+    surface: ui.android.Surface<Msg>
+    dirty: bool = false
+}
+
+priv fn refresh_insets(mut s: State) needs { ChiaroHost } {
+    let ltrb: [f32; 4] = [0.0, 42.0, 0.0, 26.0]
+    ChiaroHost.get_insets(mut ltrb)
+    if ltrb[1u64] >= 0.0 && ltrb[1u64] < 200.0 { s.inset_top = ltrb[1u64] }
+    if ltrb[3u64] >= 0.0 && ltrb[3u64] < 200.0 { s.inset_bottom = ltrb[3u64] }
+}
+
+priv fn model_idx_by_id(models: [chiaro_core.ModelSpec], id: str) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < models.len {
+        if models[i].id == id { return .Some(i) }
+        i += 1u64
+    }
+    .None
+}
+
+priv fn current_model_id(s: State) -> str {
+    if s.active_model_idx < s.models.len() {
+        s.models[s.active_model_idx].id.clone()
+    } else {
+        "small"
+    }
+}
+
+priv fn settings_from_state(s: State) -> chiaro_core.AppSettings {
+    chiaro_core.AppSettings {
+        dark_mode: s.dark_mode
+        input_lang: s.input_lang.clone()
+        auto_translate: s.auto_translate
+        target_lang: s.target_lang.clone()
+        offline_en_mode: s.offline_en_mode
+        active_model_id: current_model_id(s)
+    }
+}
+
+priv fn persist_settings(s: State) needs { ChiaroHost } {
+    let cfg = settings_from_state(s)
+    let raw = chiaro_core.encode_settings_tsv(cfg)
+    let b = std.bytes.of_str(raw)
+    let _ = ChiaroHost.write_settings(b.view_of())
+}
+
+priv fn load_settings(mut s: State) needs { ChiaroHost } {
+    let empty: Vec<u8> = []
+    let need: u64 = 0u64
+    let _ = ChiaroHost.read_settings(mut empty.items.slice_mut(0u64, 0u64), mut need)
+    if need == 0u64 || need > 65536u64 { return }
+    let buf = Vec.filled<u8>(need, 0u8)
+    let got = ChiaroHost.read_settings(mut buf.items.slice_mut(0u64, need), mut need)
+    if got > 0u64 {
+        if (try std.text.from_utf8_slice(buf.view_of())) is .Ok(raw) {
+            let cfg = chiaro_core.decode_settings_tsv(raw)
+            s.dark_mode = cfg.dark_mode
+            s.input_lang = cfg.input_lang.clone()
+            s.auto_translate = cfg.auto_translate
+            s.target_lang = cfg.target_lang.clone()
+            s.offline_en_mode = cfg.offline_en_mode
+            if model_idx_by_id(s.models.view_of(), cfg.active_model_id) is .Some(mi) {
+                s.active_model_idx = mi
+            }
+        }
+    }
+}
+
+priv fn refresh_models(mut s: State) needs { ChiaroHost } {
+    let flags: Vec<bool> = []
+    let first_found: Option<u64> = .None
+    let i: u64 = 0u64
+    while i < s.models.len() {
+        let fb = std.bytes.of_str(s.models[i].file_name)
+        let ok = ChiaroHost.model_exists(fb.view_of()) != 0u32
+        if ok && first_found.is_none() {
+            first_found = .Some(i)
+        }
+        flags.push(ok)
+        i += 1u64
+    }
+    s.model_installed = move flags
+    if !(s.active_model_idx < s.model_installed.len() && s.model_installed[s.active_model_idx]) {
+        if model_idx_by_id(s.models.view_of(), "small") is .Some(si) {
+            if si < s.model_installed.len() && s.model_installed[si] {
+                s.active_model_idx = si
+                return
+            }
+        }
+        if first_found is .Some(fi) {
+            s.active_model_idx = fi
+        }
+    }
+}
+
+priv fn push_config(s: State) needs { ChiaroHost } {
+    let mfile = if s.active_model_idx < s.models.len() {
+        s.models[s.active_model_idx].file_name.clone()
+    } else {
+        "ggml-small-q5_1.bin"
+    }
+    let mb = std.bytes.of_str(mfile)
+    let lb = std.bytes.of_str(s.input_lang)
+    ChiaroHost.set_config(mb.view_of(), lb.view_of())
+    ChiaroHost.set_translate_en(if s.offline_en_mode { 1u32 } else { 0u32 })
+}
+
+priv fn persist_history(s: State) needs { ChiaroHost } {
+    let tsv = chiaro_core.encode_history_tsv(s.history.view_of())
+    let b = std.bytes.of_str(tsv)
+    let _ = ChiaroHost.write_history(b.view_of())
+}
+
+priv fn load_history(mut s: State) needs { ChiaroHost } {
+    let empty: Vec<u8> = []
+    let need: u64 = 0u64
+    let _ = ChiaroHost.read_history(mut empty.items.slice_mut(0u64, 0u64), mut need)
+    if need == 0u64 || need > 4_194_304u64 { return }
+    let buf = Vec.filled<u8>(need, 0u8)
+    let got = ChiaroHost.read_history(mut buf.items.slice_mut(0u64, need), mut need)
+    if got > 0u64 {
+        if (try std.text.from_utf8_slice(buf.view_of())) is .Ok(raw) {
+            let items = chiaro_core.decode_history_tsv(raw)
+            let max_id: u64 = 0u64
+            let i: u64 = 0u64
+            while i < items.len() {
+                if items[i].id > max_id { max_id = items[i].id }
+                i += 1u64
+            }
+            s.next_id = max_id + 1u64
+            s.history = move items
+        }
+    }
+}
+
+priv fn extract_file_name(raw: str) -> str {
+    let lines = raw.lines()
+    let i: u64 = 0u64
+    while i < lines.len() {
+        let cols = lines[i].split("\t")
+        if cols.len() >= 2u64 && cols[0u64] == "FILE" {
+            let nm = cols[1u64].trim()
+            if !nm.is_empty() { return nm }
+        }
+        i += 1u64
+    }
+    "Voice Note"
+}
+
+priv fn active_original_for_export(s: State) -> str {
+    match s.active {
+        .Some(t) => if s.show_timestamps && !t.segments.is_empty() {
+            chiaro_core.format_transcript_with_timestamps(t)
+        } else {
+            t.full_text.clone()
+        }
+        .None => ""
+    }
+}
+
+priv fn active_translation_for_export(s: State) -> str {
+    match s.active {
+        .Some(t) => t.translated_text.clone()
+        .None => ""
+    }
+}
+
+priv fn clone_transcript_flat(item: chiaro_core.Transcript) -> chiaro_core.Transcript {
+    chiaro_core.Transcript {
+        id: item.id
+        file_name: item.file_name.clone()
+        detected_lang: item.detected_lang.clone()
+        audio_ms: item.audio_ms
+        infer_ms: item.infer_ms
+        model_id: item.model_id.clone()
+        full_text: item.full_text.clone()
+        tldr: item.tldr.clone()
+        translated_text: item.translated_text.clone()
+        translated_lang: item.translated_lang.clone()
+        segments: []
+    }
+}
+
+priv fn prepend_history(mut s: State, item: chiaro_core.Transcript) {
+    let next: Vec<chiaro_core.Transcript> = []
+    next.push(clone_transcript_flat(item))
+    let limit = if s.history.len() < 59u64 { s.history.len() } else { 59u64 }
+    let i: u64 = 0u64
+    while i < limit {
+        next.push(clone_transcript_flat(s.history[i]))
+        i += 1u64
+    }
+    s.history = move next
+}
+
+priv fn update_history_translation(mut s: State, id: u64, tr_lang: str, tr_text: str) {
+    let next: Vec<chiaro_core.Transcript> = []
+    let i: u64 = 0u64
+    while i < s.history.len() {
+        let it = clone_transcript_flat(s.history[i])
+        if it.id == id {
+            it.translated_lang = tr_lang.clone()
+            it.translated_text = tr_text.clone()
+        }
+        next.push(move it)
+        i += 1u64
+    }
+    s.history = move next
+}
+
+priv fn trigger_translation(mut s: State, text: str, src_lang: str, dst_lang: str) -> bool needs { ChiaroHost } {
+    if text.is_empty() || dst_lang.is_empty() { return false }
+    let tb = std.bytes.of_str(text)
+    let sb = std.bytes.of_str(src_lang)
+    let db = std.bytes.of_str(dst_lang)
+    if ChiaroHost.start_translate(tb.view_of(), sb.view_of(), db.view_of()) != 0u32 {
+        s.tr_state = 1u32
+        s.tr_error = ""
+        s.tr_target_lang = dst_lang.clone()
+        true
+    } else {
+        s.tr_state = 0u32
+        s.tr_error = "Could not start translation."
+        false
+    }
+}
+
+priv fn trigger_active_translation(mut s: State) -> bool needs { ChiaroHost } {
+    let txt: str = ""
+    let src: str = "auto"
+    if s.active is .Some(t) {
+        txt = t.full_text.clone()
+        src = t.detected_lang.clone()
+    }
+    if txt.is_empty() { return false }
+    let dst = s.target_lang.clone()
+    trigger_translation(mut s, txt, src, dst)
+}
+
+priv fn execute_pending(mut app: App) -> bool needs { ChiaroHost } {
+    let act = app.state.pending
+    app.state.pending = .None
+    match act {
+        .None => false
+        .SyncSystemBars { light_bg } => {
+            ChiaroHost.set_light_bars(if light_bg { 1u32 } else { 0u32 })
+            persist_settings(app.state)
+            true
+        }
+        .SaveSettingsAndConfig => {
+            push_config(app.state)
+            persist_settings(app.state)
+            true
+        }
+        .Retranscribe => {
+            push_config(app.state)
+            if ChiaroHost.retranscribe() != 0u32 {
+                app.state.job_state = 2u32
+                app.state.job_progress = 0u32
+                app.state.job_error = ""
+            }
+            true
+        }
+        .CancelTranscribe => {
+            ChiaroHost.cancel_transcribe()
+            true
+        }
+        .TranslateActive => {
+            let _ = trigger_active_translation(mut app.state)
+            true
+        }
+        .CopyOriginal => {
+            let txt = active_original_for_export(app.state)
+            if !txt.is_empty() {
+                let b = std.bytes.of_str(txt)
+                let _ = ChiaroHost.copy_clipboard(b.view_of())
+            }
+            true
+        }
+        .CopyTranslation => {
+            let txt = active_translation_for_export(app.state)
+            if !txt.is_empty() {
+                let b = std.bytes.of_str(txt)
+                let _ = ChiaroHost.copy_clipboard(b.view_of())
+            }
+            true
+        }
+        .ShareOriginal => {
+            let txt = active_original_for_export(app.state)
+            if !txt.is_empty() {
+                let b = std.bytes.of_str(txt)
+                let _ = ChiaroHost.share_text(b.view_of())
+            }
+            false
+        }
+        .ShareTranslation => {
+            let txt = active_translation_for_export(app.state)
+            if !txt.is_empty() {
+                let b = std.bytes.of_str(txt)
+                let _ = ChiaroHost.share_text(b.view_of())
+            }
+            false
+        }
+        .DownloadModel { idx } => {
+            if idx < app.state.models.len() {
+                let fn_b = std.bytes.of_str(app.state.models[idx].file_name)
+                let url_b = std.bytes.of_str(app.state.models[idx].url)
+                if ChiaroHost.start_model_download(fn_b.view_of(), url_b.view_of()) == 0u32 {
+                    app.state.dl_model_idx = .None
+                    app.state.dl_error = "Could not start download."
+                }
+            }
+            true
+        }
+        .DeleteModel { idx } => {
+            if idx < app.state.models.len() {
+                let fn_b = std.bytes.of_str(app.state.models[idx].file_name)
+                let _ = ChiaroHost.delete_model(fn_b.view_of())
+                refresh_models(mut app.state)
+                push_config(app.state)
+                persist_settings(app.state)
+            }
+            true
+        }
+        .SaveHistory => {
+            persist_history(app.state)
+            true
+        }
+    }
+}
+
+priv fn poll_background(mut app: App) -> bool needs { ChiaroHost } {
+    let changed = false
+
+    // 1. Check for newly shared WhatsApp / audio intent
+    if ChiaroHost.check_incoming_share() != 0u32 {
+        app.state.tab = .Transcribe
+        app.state.copied_orig = false
+        app.state.copied_trans = false
+        app.state.job_error = ""
+        app.state.tr_error = ""
+        app.state.job_state = 1u32
+        app.state.job_progress = 0u32
+        changed = true
+    }
+
+    // 2. Poll transcription worker
+    let st = ChiaroHost.transcribe_status()
+    let prog = ChiaroHost.transcribe_progress()
+    if st != app.state.job_state || prog != app.state.job_progress {
+        app.state.job_state = st
+        app.state.job_progress = prog
+        changed = true
+    }
+
+    if st == 3u32 {
+        let need: u64 = 0u64
+        let empty: Vec<u8> = []
+        let _ = ChiaroHost.take_result(mut empty.items.slice_mut(0u64, 0u64), mut need)
+        if need > 0u64 && need <= 4_194_304u64 {
+            let buf = Vec.filled<u8>(need, 0u8)
+            let got = ChiaroHost.take_result(mut buf.items.slice_mut(0u64, need), mut need)
+            if got > 0u64 {
+                if (try std.text.from_utf8_slice(buf.view_of())) is .Ok(raw) {
+                    let meta: [u64; 2] = [0u64, 0u64]
+                    ChiaroHost.transcribe_meta(mut meta)
+                    let fname = extract_file_name(raw)
+                    let mid = current_model_id(app.state)
+                    let id = app.state.next_id
+                    app.state.next_id += 1u64
+                    let tr = chiaro_core.decode_whisper_output(raw, id, fname, meta[0u64], meta[1u64], mid)
+                    if !tr.full_text.is_empty() {
+                        let should_auto_tr = app.state.auto_translate
+                            && !app.state.offline_en_mode
+                            && tr.detected_lang != app.state.target_lang
+                        let tr_text_copy = tr.full_text.clone()
+                        let tr_src_copy = tr.detected_lang.clone()
+                        let tr_dst_copy = app.state.target_lang.clone()
+
+                        prepend_history(mut app.state, tr)
+                        persist_history(app.state)
+                        app.state.active = .Some(move tr)
+                        app.state.job_error = ""
+                        app.state.tr_error = ""
+
+                        if should_auto_tr {
+                            let _ = trigger_translation(mut app.state, tr_text_copy, tr_src_copy, tr_dst_copy)
+                        }
+                    } else {
+                        app.state.job_error = "No speech detected in this audio clip."
+                    }
+                    app.state.has_pcm_buffer = true
+                }
+            }
+        }
+        app.state.job_state = 0u32
+        changed = true
+    } else if st == 4u32 || st == 5u32 {
+        let need: u64 = 0u64
+        let empty: Vec<u8> = []
+        let _ = ChiaroHost.take_error(mut empty.items.slice_mut(0u64, 0u64), mut need)
+        if need > 0u64 && need <= 4096u64 {
+            let buf = Vec.filled<u8>(need, 0u8)
+            let got = ChiaroHost.take_error(mut buf.items.slice_mut(0u64, need), mut need)
+            if got > 0u64 {
+                if (try std.text.from_utf8_slice(buf.view_of())) is .Ok(err_s) {
+                    app.state.job_error = move err_s
+                }
+            }
+        } else if st == 5u32 {
+            app.state.job_error = "No voice model installed yet. Open Models to download one."
+        }
+        app.state.job_state = 0u32
+        changed = true
+    }
+
+    // 3. Poll translation worker
+    if app.state.tr_state == 1u32 {
+        let tst = ChiaroHost.translate_status()
+        if tst == 2u32 {
+            let need: u64 = 0u64
+            let empty: Vec<u8> = []
+            let _ = ChiaroHost.take_translation(mut empty.items.slice_mut(0u64, 0u64), mut need)
+            if need > 0u64 && need <= 1_048_576u64 {
+                let buf = Vec.filled<u8>(need, 0u8)
+                let got = ChiaroHost.take_translation(mut buf.items.slice_mut(0u64, need), mut need)
+                if got > 0u64 {
+                    if (try std.text.from_utf8_slice(buf.view_of())) is .Ok(tr_out) {
+                        let dst = if app.state.tr_target_lang.is_empty() {
+                            app.state.target_lang.clone()
+                        } else {
+                            app.state.tr_target_lang.clone()
+                        }
+                        let active_id: u64 = 0u64
+                        if app.state.active is .Some(t) {
+                            active_id = t.id
+                            let segs: Vec<chiaro_core.Segment> = []
+                            let si: u64 = 0u64
+                            while si < t.segments.len() {
+                                segs.push(chiaro_core.Segment {
+                                    start_ms: t.segments[si].start_ms
+                                    end_ms: t.segments[si].end_ms
+                                    text: t.segments[si].text.clone()
+                                })
+                                si += 1u64
+                            }
+                            app.state.active = .Some(chiaro_core.Transcript {
+                                id: t.id
+                                file_name: t.file_name.clone()
+                                detected_lang: t.detected_lang.clone()
+                                audio_ms: t.audio_ms
+                                infer_ms: t.infer_ms
+                                model_id: t.model_id.clone()
+                                full_text: t.full_text.clone()
+                                tldr: t.tldr.clone()
+                                translated_text: tr_out.clone()
+                                translated_lang: dst.clone()
+                                segments: move segs
+                            })
+                        }
+                        if active_id > 0u64 {
+                            update_history_translation(mut app.state, active_id, dst, tr_out)
+                            persist_history(app.state)
+                        }
+                        app.state.tr_error = ""
+                    }
+                }
+            }
+            app.state.tr_state = 0u32
+            changed = true
+        } else if tst == 3u32 {
+            app.state.tr_state = 0u32
+            app.state.tr_error = "Could not reach translation service. Check your connection and try again."
+            changed = true
+        }
+    }
+
+    // 4. Poll model download worker
+    if app.state.dl_model_idx is .Some(di) {
+        let dst = ChiaroHost.model_download_status()
+        let dpr = ChiaroHost.model_download_progress()
+        if dpr != app.state.dl_progress {
+            app.state.dl_progress = dpr
+            changed = true
+        }
+        if dst == 2u32 {
+            refresh_models(mut app.state)
+            app.state.active_model_idx = di
+            push_config(app.state)
+            persist_settings(app.state)
+            app.state.dl_model_idx = .None
+            app.state.dl_progress = 100u32
+            app.state.dl_error = ""
+            changed = true
+        } else if dst == 3u32 {
+            app.state.dl_model_idx = .None
+            app.state.dl_error = "Download failed. Check your connection and retry."
+            changed = true
+        }
+    }
+
+    changed
+}
+
+@export("blood_android_open")
+pub fn blood_android_open(w: i32, h: i32) -> u64 {
+    provide { ChiaroHost } {
+        let state = State {
+            vp_w: if w > 100i32 { w.to_f32() } else { 412.0 }
+            vp_h: if h > 100i32 { h.to_f32() } else { 915.0 }
+            models: chiaro_core.available_models()
+        }
+        refresh_insets(mut state)
+        load_settings(mut state)
+        refresh_models(mut state)
+        push_config(state)
+        load_history(mut state)
+        ChiaroHost.set_light_bars(if state.dark_mode { 0u32 } else { 1u32 })
+        if ChiaroHost.check_incoming_share() != 0u32 {
+            state.job_state = 1u32
+        }
+        let app = App {
+            state: move state
+            surface: ui.android.Surface.new<Msg>(2048u64, .Light)
+        }
+        std.hot.box_new<App>(move app)
+    }
+}
+
+@export("blood_android_close")
+pub fn blood_android_close(handle: u64) -> bool {
+    std.hot.try_box_drop<App>(handle)
+}
+
+@export("blood_android_event")
+pub fn blood_android_event(
+    handle: u64,
+    kind: u32,
+    mods: u32,
+    a: i32,
+    b: i32,
+    now_ns: u64,
+    reduce_motion: bool,
+    text: [u8],
+) -> u32 {
+    let _ = text
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now_ns }
+    let result = std.hot.try_with_box_mut<App, u32>(handle) { mut app =>
+        let extra_flags: u32 = 0u32
+
+        provide { ChiaroHost } {
+            if kind == ui.engine.EV_RESIZE {
+                let w_dp = a.to_f32() / 16.0
+                let h_dp = b.to_f32() / 16.0
+                if w_dp > 100.0 { app.state.vp_w = w_dp }
+                if h_dp > 100.0 { app.state.vp_h = h_dp }
+                refresh_insets(mut app.state)
+                app.surface.inner.window.invalidate()
+            } else if kind == ui.engine.EV_FOCUS {
+                refresh_insets(mut app.state)
+                refresh_models(mut app.state)
+                if ChiaroHost.check_incoming_share() != 0u32 {
+                    app.state.tab = .Transcribe
+                    app.state.job_state = 1u32
+                    app.state.job_error = ""
+                    app.state.tr_error = ""
+                }
+                app.surface.inner.window.invalidate()
+            }
+
+            app.surface.inner.window.prefer(if reduce_motion { .Reduced } else { .Full })
+            ui.android.route_with(mut app.surface.inner.window, mut app.state, ev, draw, on)
+
+            if execute_pending(mut app) {
+                app.surface.inner.window.invalidate()
+            }
+
+            if kind == ui.engine.EV_TICK {
+                if poll_background(mut app) {
+                    app.surface.inner.window.invalidate()
+                }
+                provide { ui.WindowHost } {
+                    ui.android.Surface.frame_with(mut app.surface, app.state, handle, draw)
+                }
+            }
+        }
+
+        if app.state.job_state == 1u32 || app.state.job_state == 2u32 || app.state.tr_state == 1u32 || app.state.dl_model_idx.is_some() {
+            extra_flags = extra_flags | ui.android.REQ_WANTS_FRAME
+        }
+        let dirty = app.dirty
+        app.dirty = false
+        ui.android.Surface.requests(app.surface, 0u32, dirty) | extra_flags
+    }
+    match result {
+        .Some(flags) => flags
+        .None => 0u32
+    }
+}
+
+@export("blood_android_snapshot")
+pub fn blood_android_snapshot(handle: u64, mut out: [u8]) -> u64 {
+    let _ = handle
+    let _ = out
+    0u64
+}
+
+priv fn read_host_str_model_path() -> str needs { ChiaroHost } {
+    let empty: Vec<u8> = []
+    let need: u64 = 0u64
+    let _ = ChiaroHost.job_model_path(mut empty.items.slice_mut(0u64, 0u64), mut need)
+    if need == 0u64 || need > 4096u64 { return "" }
+    let buf = Vec.filled<u8>(need, 0u8)
+    let got = ChiaroHost.job_model_path(mut buf.items.slice_mut(0u64, need), mut need)
+    if got > 0u64 {
+        if (try std.text.from_utf8_slice(buf.view_of())) is .Ok(s) { return s }
+    }
+    ""
+}
+
+priv fn read_host_str_file_name() -> str needs { ChiaroHost } {
+    let empty: Vec<u8> = []
+    let need: u64 = 0u64
+    let _ = ChiaroHost.job_file_name(mut empty.items.slice_mut(0u64, 0u64), mut need)
+    if need == 0u64 || need > 4096u64 { return "Voice Note" }
+    let buf = Vec.filled<u8>(need, 0u8)
+    let got = ChiaroHost.job_file_name(mut buf.items.slice_mut(0u64, need), mut need)
+    if got > 0u64 {
+        if (try std.text.from_utf8_slice(buf.view_of())) is .Ok(s) { return s }
+    }
+    "Voice Note"
+}
+
+priv fn read_host_str_lang() -> str needs { ChiaroHost } {
+    let empty: Vec<u8> = []
+    let need: u64 = 0u64
+    let _ = ChiaroHost.job_lang(mut empty.items.slice_mut(0u64, 0u64), mut need)
+    if need == 0u64 || need > 64u64 { return "auto" }
+    let buf = Vec.filled<u8>(need, 0u8)
+    let got = ChiaroHost.job_lang(mut buf.items.slice_mut(0u64, need), mut need)
+    if got > 0u64 {
+        if (try std.text.from_utf8_slice(buf.view_of())) is .Ok(s) { return s }
+    }
+    "auto"
+}
+
+priv fn sanitize_wire_text(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    let i: u64 = 0u64
+    while i < s.len() {
+        let b = s.byte(i)
+        if b == 0x09u8 || b == 0x0Au8 || b == 0x0Du8 {
+            out.push_byte(0x20u8)
+        } else {
+            out.push_byte(b)
+        }
+        i += 1u64
+    }
+    if (try out.to_str()) is .Ok(res) { res } else { "" }
+}
+
+priv fn format_phonema_error(err: phonema.Error) -> str {
+    match err {
+        .InvalidMagic { found } => "Invalid GGML model header (${found})."
+        .Truncated { need, have } => "Model file appears truncated (${have}/${need} bytes)."
+        .UnsupportedTensorType { ftype, name } => "Unsupported tensor type ${ftype} in ${name}."
+        .MissingTensor { name } => "Model is missing tensor ${name}."
+        .InvalidShape { name, expected } => "Invalid tensor shape in ${name} (expected ${expected})."
+        .InvalidModel { reason } => "Invalid Whisper model: ${reason}."
+        .UnknownLanguage { code } => "Unsupported language code: ${code}."
+    }
+}
+
+priv fn encode_phonema_wire(file_name: str, audio_ms: u64, res: phonema.TranscribeResult) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("FILE\t")
+    out.push_str(sanitize_wire_text(file_name))
+    out.push_byte(0x0Au8)
+    out.push_str("LANG\t")
+    out.push_str(sanitize_wire_text(res.detected_lang))
+    out.push_byte(0x0Au8)
+
+    if !res.segments.is_empty() {
+        let i: u64 = 0u64
+        while i < res.segments.len() {
+            let seg = res.segments[i]
+            let txt = sanitize_wire_text(seg.text.trim())
+            if !txt.is_empty() {
+                out.push_str("SEG\t")
+                out.push_u64(seg.start_ms)
+                out.push_byte(0x09u8)
+                out.push_u64(seg.end_ms)
+                out.push_byte(0x09u8)
+                out.push_str(txt)
+                out.push_byte(0x0Au8)
+            }
+            i += 1u64
+        }
+    } else {
+        let txt = sanitize_wire_text(res.text.trim())
+        if !txt.is_empty() {
+            out.push_str("SEG\t0\t")
+            out.push_u64(audio_ms)
+            out.push_byte(0x09u8)
+            out.push_str(txt)
+            out.push_byte(0x0Au8)
+        }
+    }
+
+    if (try out.to_str()) is .Ok(s) { s } else { "" }
+}
+
+priv fn finish_job_err(msg: str) needs { ChiaroHost } {
+    let b = std.bytes.of_str(msg)
+    ChiaroHost.job_finish(b.view_of(), 0u32)
+}
+
+@export("chiaro_blood_run_job")
+pub fn chiaro_blood_run_job(cached_handle: u64) -> u64 {
+    provide { ChiaroHost } {
+        let model_path = read_host_str_model_path()
+        if model_path.is_empty() {
+            finish_job_err("Missing model path.")
+            return cached_handle
+        }
+        let file_name = read_host_str_file_name()
+        let lang = read_host_str_lang()
+        let translate_en = ChiaroHost.job_translate_en() != 0u32
+
+        // Reuse cached WhisperModel if same model file; otherwise drop old and load new
+        let active_handle = cached_handle
+        let same_model = if active_handle != 0u64 {
+            let eq_opt = std.hot.try_with_box<CachedWhisperModel, bool>(active_handle) { cm => cm.path == model_path }
+            match eq_opt {
+                .Some(eq) => eq
+                .None => false
+            }
+        } else {
+            false
+        }
+
+        if !same_model {
+            if active_handle != 0u64 {
+                let _ = std.hot.try_box_drop<CachedWhisperModel>(active_handle)
+                active_handle = 0u64
+            }
+            ChiaroHost.job_set_progress(10u32)
+            let empty: Vec<u8> = []
+            let need_bytes: u64 = 0u64
+            let _ = ChiaroHost.job_read_model_file(mut empty.items.slice_mut(0u64, 0u64), mut need_bytes)
+            if need_bytes < 1_000_000u64 || need_bytes > 1_200_000_000u64 {
+                finish_job_err("Could not read local Whisper model file.")
+                return 0u64
+            }
+            let model_bytes = Vec.filled<u8>(need_bytes, 0u8)
+            let got_bytes = ChiaroHost.job_read_model_file(mut model_bytes.items.slice_mut(0u64, need_bytes), mut need_bytes)
+            if got_bytes != need_bytes {
+                finish_job_err("Incomplete read of local Whisper model file.")
+                return 0u64
+            }
+            ChiaroHost.job_set_progress(20u32)
+            let loaded = try phonema.load_model(move model_bytes)
+            match loaded {
+                .Ok(m) => {
+                    active_handle = std.hot.box_new_shared<CachedWhisperModel>(CachedWhisperModel {
+                        path: model_path.clone()
+                        model: move m
+                    })
+                }
+                .Err(e) => {
+                    finish_job_err(format_phonema_error(e))
+                    return 0u64
+                }
+            }
+        }
+
+        // Read decoded 16 kHz mono f32 PCM samples from host bridge
+        let empty_f: Vec<f32> = []
+        let pcm_need: u64 = 0u64
+        let _ = ChiaroHost.job_pcm(mut empty_f.items.slice_mut(0u64, 0u64), mut pcm_need)
+        if pcm_need == 0u64 || pcm_need > 19_200_000u64 {
+            finish_job_err("Decoded audio buffer was empty.")
+            return active_handle
+        }
+        let pcm = Vec.filled<f32>(pcm_need, 0.0)
+        let pcm_got = ChiaroHost.job_pcm(mut pcm.items.slice_mut(0u64, pcm_need), mut pcm_need)
+        if pcm_got == 0u64 {
+            finish_job_err("Failed to copy decoded audio samples.")
+            return active_handle
+        }
+        let audio_ms = (pcm_got * 1000u64) / 16000u64
+
+        ChiaroHost.job_mark_infer_start()
+        ChiaroHost.job_set_progress(35u32)
+
+        let opts = phonema.TranscribeOptions {
+            lang: lang.clone()
+            translate_to_en: translate_en
+            timestamps: true
+            max_tokens: 0u64
+            audio_ctx: 0u64
+            dynamic_audio_ctx: true
+        }
+
+        let tr_res = std.hot.try_with_box<CachedWhisperModel, Result<phonema.TranscribeResult, phonema.Error>>(active_handle) { cm =>
+            provide { std.tasks.PoolTasks } {
+                try phonema.transcribe_par(cm.model, pcm.view_of(), opts)
+            }
+        }
+
+        match tr_res {
+            .Some(.Ok(res)) => {
+                ChiaroHost.job_set_progress(95u32)
+                let wire = encode_phonema_wire(file_name, audio_ms, res)
+                let wb = std.bytes.of_str(wire)
+                ChiaroHost.job_finish(wb.view_of(), 1u32)
+            }
+            .Some(.Err(e)) => {
+                finish_job_err(format_phonema_error(e))
+            }
+            .None => {
+                finish_job_err("Cached Whisper model handle became unavailable.")
+            }
+        }
+        active_handle
+    }
+}
+
+pub fn main() -> u8 { 0u8 }

@@ -1,0 +1,10 @@
+.blood/
+build-apk/
+dist/
+*.keystore
+*.jks
+*.apk
+*.so
+*.o
+*.tmp
+.DS_Store

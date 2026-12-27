@@ -1,0 +1,5 @@
+Initial release of Chiaro:
+- 100% offline 99-language Whisper voice note transcription on-device.
+- Share directly from WhatsApp, Telegram, or Files (.opus, .ogg, .m4a, .mp3, .wav).
+- Optional automatic translation and 100% offline English translation mode.
+- Quick offline summaries, timestamps, local history, and Paper White / Granite Dark themes.

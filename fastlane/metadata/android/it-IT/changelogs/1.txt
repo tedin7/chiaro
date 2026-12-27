@@ -1,0 +1,5 @@
+Prima versione di Chiaro:
+- Trascrizione vocale Whisper 100% offline in 99 lingue sul dispositivo.
+- Condivisione diretta da WhatsApp, Telegram o File (.opus, .ogg, .m4a, .mp3, .wav).
+- Traduzione automatica opzionale e modalità traduzione verso l'inglese 100% offline.
+- Riassunti offline, timestamp, cronologia locale e temi Paper White / Granite Dark.

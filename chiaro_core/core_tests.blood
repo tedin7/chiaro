@@ -1,0 +1,108 @@
+/// Unit tests for Chiaro pure-Blood core: Whisper wire parser, history TSV, settings TSV, languages, and TL;DR.
+namespace chiaro_core
+
+test "decode whisper segments and format timestamps" {
+    let raw = "LANG\tit\nSEG\t0\t3400\tCiao Marco, ci vediamo stasera?\nSEG\t3500\t7200\tPorta le chiavi del garage alle otto.\n"
+    let t = decode_whisper_output(raw, 1u64, "PTT-20261227-WA0001.opus", 7200u64, 1200u64, "small")
+    assert t.detected_lang == "it"
+    assert t.segments.len() == 2u64
+    assert t.full_text == "Ciao Marco, ci vediamo stasera? Porta le chiavi del garage alle otto."
+    assert format_speed_ratio(t.audio_ms, t.infer_ms) == "6.0x realtime"
+    let stamped = format_transcript_with_timestamps(t)
+    assert stamped.contains("[0:00]")
+    assert stamped.contains("[0:03]")
+}
+
+test "history TSV round trip preserves translation fields and legacy rows" {
+    let item = Transcript {
+        id: 42u64
+        file_name: "voice.opus"
+        detected_lang: "en"
+        audio_ms: 15000u64
+        infer_ms: 2500u64
+        model_id: "small"
+        full_text: "See you tonight at eight."
+        tldr: ""
+        translated_text: "Ci vediamo stasera alle otto."
+        translated_lang: "it"
+        segments: []
+    }
+    let items: Vec<Transcript> = [move item]
+    let encoded = encode_history_tsv(items.view_of())
+    let decoded = decode_history_tsv(encoded)
+    assert decoded.len() == 1u64
+    assert decoded[0u64].id == 42u64
+    assert decoded[0u64].file_name == "voice.opus"
+    assert decoded[0u64].full_text == "See you tonight at eight."
+    assert decoded[0u64].translated_lang == "it"
+    assert decoded[0u64].translated_text == "Ci vediamo stasera alle otto."
+
+    // Backwards compatibility with legacy 9-column history rows
+    let legacy = "H\t7\told.opus\tit\t9000\t1500\tbase\tTesto precedente.\t\n"
+    let legacy_decoded = decode_history_tsv(legacy)
+    assert legacy_decoded.len() == 1u64
+    assert legacy_decoded[0u64].id == 7u64
+    assert legacy_decoded[0u64].full_text == "Testo precedente."
+    assert legacy_decoded[0u64].translated_lang == ""
+    assert legacy_decoded[0u64].translated_text == ""
+}
+
+test "settings TSV round trip and defaults" {
+    let custom = AppSettings {
+        dark_mode: true
+        input_lang: "ja"
+        auto_translate: false
+        target_lang: "es"
+        offline_en_mode: true
+        active_model_id: "turbo"
+    }
+    let raw = encode_settings_tsv(custom)
+    let back = decode_settings_tsv(raw)
+    assert back.dark_mode
+    assert back.input_lang == "ja"
+    assert !back.auto_translate
+    assert back.target_lang == "es"
+    assert back.offline_en_mode
+    assert back.active_model_id == "turbo"
+
+    let defs = decode_settings_tsv("")
+    assert !defs.dark_mode
+    assert defs.input_lang == "auto"
+    assert defs.auto_translate
+    assert defs.target_lang == "it"
+    assert !defs.offline_en_mode
+    assert defs.active_model_id == "small"
+}
+
+test "language catalog and lookup" {
+    let inputs = input_languages()
+    let targets = target_languages()
+    assert inputs.len() == 17u64
+    assert targets.len() == 16u64
+    assert inputs[0u64].code == "auto"
+    assert targets[0u64].code == "it"
+    assert language_name("auto") == "Auto"
+    assert language_name("it") == "Italian"
+    assert language_name("ja") == "Japanese"
+    assert language_name("uk") == "Ukrainian"
+    assert language_name("el") == "Greek"
+    assert language_name("sw") == "Swahili"
+    assert language_name("xyz") == "xyz"
+    assert lang_short_code("en") == "EN"
+    assert lang_short_code("it") == "IT"
+
+    let models = available_models()
+    assert models.len() == 4u64
+    assert models[0u64].id == "tiny"
+    assert models[1u64].id == "base"
+    assert models[2u64].id == "small"
+    assert models[3u64].id == "turbo"
+}
+
+test "offline extractive tldr condenses long Italian voice note" {
+    let long_msg = "Allora volevo dirti una cosa importante sulla prenotazione del treno per Milano domani mattina. Ho controllato gli orari e il Frecciarossa parte alle otto e trenta da Termini. Se arriviamo in stazione entro le otto e dieci possiamo prendere un caffe tranquilli prima di salire. Ricordati pero di portare il caricabatterie del computer e i documenti firmati per il contratto del progetto. Fammi sapere appena puoi se confermi la prenotazione del treno per Milano."
+    let summary = summarize_offline(long_msg)
+    assert !summary.is_empty()
+    assert summary.len() < long_msg.len()
+    assert summary.contains("Milano") || summary.contains("treno")
+}
