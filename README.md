@@ -1,5 +1,7 @@
 # Chiaro
 
+[![BloodPkg](https://bloodpkg.org/badge/tedin7/chiaro.svg)](https://bloodpkg.org/pkg/tedin7/chiaro/)
+
 **Private, offline voice note transcription for Android — built 100% in Blood.**
 
 [![Download APK v1.1.0](https://img.shields.io/badge/Download%20APK-v1.1.0%20(1.8%20MB)-C25E3E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/tedin7/chiaro/releases/download/v1.1.0/chiaro-arm64-release.apk)
