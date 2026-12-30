@@ -22,7 +22,7 @@ SDK="${ANDROID_HOME:-$HOME/android-sdk}"
 NDK="${ANDROID_NDK_HOME:-$SDK/ndk/27.2.12479018}"
 BUILD_TOOLS="${ANDROID_BUILD_TOOLS:-$SDK/build-tools/36.1.0}"
 ANDROID_JAR="${ANDROID_JAR:-$SDK/platforms/android-36/android.jar}"
-BLOOD_BIN="${BLOOD_BIN:-$(command -v blood || echo "$HOME/.blood/toolchains/v0.0.23/blood")}"
+BLOOD_BIN="${BLOOD_BIN:-$(command -v blood || echo "$HOME/.blood/toolchains/v0.0.28/blood")}"
 
 export ANDROID_HOME="$SDK"
 export ANDROID_NDK_HOME="$NDK"
