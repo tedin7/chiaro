@@ -1,5 +1,7 @@
 # Chiaro
 
+[![CI](https://github.com/tedin7/chiaro/actions/workflows/ci.yml/badge.svg)](https://github.com/tedin7/chiaro/actions/workflows/ci.yml) &nbsp; [Roadmap](docs/ROADMAP.md) · [Join with an agent](JOIN.md) · [Contributing](CONTRIBUTING.md) · [llms.txt](llms.txt)
+
 **Private, offline voice note transcription for Android — built 100% in Blood.**
 
 [![Download APK v1.1.0](https://img.shields.io/badge/Download%20APK-v1.1.0%20(1.8%20MB)-C25E3E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/tedin7/chiaro/releases/download/v1.1.0/chiaro-arm64-release.apk)

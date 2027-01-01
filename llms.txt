@@ -1,0 +1,37 @@
+# Chiaro
+
+> Private, offline 99-language voice note transcription for Android built 100% in Blood (powered by Phonema Whisper GGML).
+
+## Install
+
+- `Download APK v1.1.0 from GitHub Releases or build from source with Blood + Android SDK 36 / NDK 27`
+- Repository: https://github.com/tedin7/chiaro
+- Package name: `chiaro_core`
+- Capabilities: chiaro_core: caps: [] (pure Blood models, summarizer, codecs); chiaro_android: Android NativeActivity Vulkan UI + NDK bridge
+- Toolchain verified: Blood 0.0.28
+
+## What It Does
+
+- 100% offline arm64-v8a Android APK (`v1.1.0`, 1.8 MiB) with zero `classes.dex`, zero trackers, and 16 KiB page alignment.
+- Share-sheet ingestion from WhatsApp, Telegram, and Files (`.opus`, `.ogg`, `.m4a`, `.mp3`, `.wav`).
+- 99-language Whisper transcription, auto-translation to preferred language, offline translate-to-English, quick extractive summary, and Paper White / Granite Dark themes.
+- CI covers host-only `chiaro_core` (`blood check`, `blood lint`, `blood test`).
+
+## Key API
+
+- `chiaro_core` — host-testable pure-Blood models, 99-language catalog, extractive summarizer (`tldr.blood`), and TSV persistence codecs (`wire.blood`).
+- `scripts/build-apk.sh` — builds signed release APK or `--unsigned` APK for F-Droid CI.
+- Inference engine — depends on `tedin7/phonema` (`v0.2.0`) supporting quantized GGML and `Small 2.5-bit QAT` (87 MB).
+
+## Verification
+
+- `blood check --all-errors chiaro_core`, `blood lint chiaro_core`, `BLOOD_NO_VERDICT_CACHE=1 blood test chiaro_core`
+
+## Docs & Onboarding
+
+- [README](README.md): Overview, examples, and limits
+- [JOIN.md](JOIN.md): One-line coding-agent prompt and contributor quickstart
+- [docs/ROADMAP.md](docs/ROADMAP.md): Current capabilities and planned expansion
+- [CONTRIBUTING.md](CONTRIBUTING.md): Project layout, local checks, and PR checklist
+- [Issues](https://github.com/tedin7/chiaro/issues): Scoped `good first issue` and `help wanted` tasks
+- [Discussions](https://github.com/tedin7/chiaro/discussions): Design ideas and questions
