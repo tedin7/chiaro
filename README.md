@@ -17,6 +17,15 @@
   <a href="https://github.com/tedin7/chiaro/actions/workflows/ci.yml"><img src="https://github.com/tedin7/chiaro/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
+<p align="center">
+  <a href="https://tedin7.github.io/chiaro/">
+    <picture>
+      <source srcset="site/demo.webp" type="image/webp">
+      <img src="site/headline.png" width="800" alt="chiaro live demo preview">
+    </picture>
+  </a>
+</p>
+
 **Private, offline voice note transcription for Android — built 100% in Blood.**
 
 [![Download APK v1.1.0](https://img.shields.io/badge/Download%20APK-v1.1.0%20(1.8%20MB)-047857?style=for-the-badge&logo=android&logoColor=white)](https://github.com/tedin7/chiaro/releases/download/v1.1.0/chiaro-arm64-release.apk)
